@@ -28,6 +28,9 @@ jobs:
           java-version: '17'
           distribution: 'temurin'
 
+      - name: Prepare www folder
+        run: mkdir -p www && cp index.html www/ && cp -r icons www/ 2>/dev/null || true && cp sw.js www/ 2>/dev/null || true
+
       - name: Add Android platform
         run: npx cap add android
 

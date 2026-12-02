@@ -2,7 +2,7 @@
 const config = {
   appId: 'ru.nikita.finance',
   appName: 'Мои Финансы',
-  webDir: '.',
+  webDir: 'www',
   plugins: {
     SplashScreen: {
       launchShowDuration: 0
