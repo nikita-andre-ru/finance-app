@@ -679,9 +679,12 @@ body{background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSy
   <div id="cr-n-hint" style="display:none;font-size:12px;color:var(--text2);margin-bottom:4px;margin-top:-6px;padding:6px 10px;background:var(--bg3);border-radius:7px"></div>
   <div class="fr">
     <div class="fg"><label class="fl">День платежа</label><input class="fi" id="cr-day" type="number" min="1" max="31" placeholder="15"></div>
-    <div class="fg"><label class="fl">Тип</label>
-      <select class="fi" id="cr-type"><option>Потребительский</option><option>Ипотека</option><option>Автокредит</option><option>Кредитная карта</option><option>МФО</option></select>
+    <div class="fg"><label class="fl">Валюта</label>
+      <select class="fi" id="cr-currency"><option value="RUB">₽ RUB</option><option value="UZS">сум UZS</option><option value="USD">$ USD</option></select>
     </div>
+  </div>
+  <div class="fg"><label class="fl">Тип кредита</label>
+    <select class="fi" id="cr-type"><option>Потребительский</option><option>Ипотека</option><option>Автокредит</option><option>Кредитная карта</option><option>МФО</option></select>
   </div>
   <div id="cr-rate-hint" style="display:none" class="cbox">
     <p id="cr-rate-text"></p>
@@ -2206,46 +2209,63 @@ function _applyDndOrder(col,ids){
 }
 
 function _initDnd(listEl, col){
-  let dragEl=null, overEl=null;
+  let dragEl=null, placeholder=null, startY=0, startScrollY=0;
+
+  function getClientY(e){return e.touches?e.touches[0].clientY:e.clientY;}
+
+  function onMove(e){
+    if(!dragEl)return;
+    e.preventDefault();
+    const clientY=getClientY(e);
+    // Find element under cursor (excluding drag ghost)
+    dragEl.style.display='none';
+    const target=document.elementFromPoint(dragEl.getBoundingClientRect().left+10, clientY);
+    dragEl.style.display='';
+    const overItem=target&&target.closest('[data-dnd-id]');
+    if(overItem&&overItem!==dragEl&&overItem.parentElement===listEl){
+      listEl.querySelectorAll('[data-dnd-id]').forEach(x=>x.classList.remove('dnd-over'));
+      overItem.classList.add('dnd-over');
+      const r=overItem.getBoundingClientRect();
+      if(clientY<r.top+r.height/2) listEl.insertBefore(dragEl,overItem);
+      else overItem.after(dragEl);
+    }
+  }
+
+  function onEnd(){
+    if(!dragEl)return;
+    dragEl.style.opacity='';
+    listEl.querySelectorAll('[data-dnd-id]').forEach(x=>x.classList.remove('dnd-over'));
+    listEl.style.userSelect='';
+    document.body.style.userSelect='';
+    // save new order
+    const ids=[...listEl.querySelectorAll('[data-dnd-id]')].map(x=>x.dataset.dndId);
+    _applyDndOrder(col, ids);
+    dragEl=null;
+    document.removeEventListener('mousemove',onMove);
+    document.removeEventListener('mouseup',onEnd);
+    document.removeEventListener('touchmove',onMove,{passive:false});
+    document.removeEventListener('touchend',onEnd);
+  }
 
   listEl.querySelectorAll('[data-dnd-id]').forEach(el=>{
     const handle=el.querySelector('.dnd-handle');
     if(!handle)return;
 
-    handle.addEventListener('mousedown', e=>{
+    function onStart(e){
       e.preventDefault();
+      e.stopPropagation();
       dragEl=el;
       el.style.opacity='0.5';
       listEl.style.userSelect='none';
-    });
+      document.body.style.userSelect='none';
+      document.addEventListener('mousemove',onMove);
+      document.addEventListener('mouseup',onEnd);
+      document.addEventListener('touchmove',onMove,{passive:false});
+      document.addEventListener('touchend',onEnd);
+    }
 
-    el.addEventListener('dragstart', e=>{
-      dragEl=el;
-      e.dataTransfer.effectAllowed='move';
-      setTimeout(()=>el.style.opacity='0.4',0);
-    });
-    el.addEventListener('dragend', ()=>{
-      el.style.opacity='';
-      listEl.querySelectorAll('[data-dnd-id]').forEach(x=>x.classList.remove('dnd-over'));
-      listEl.style.userSelect='';
-      if(dragEl){
-        // save new order
-        const ids=[...listEl.querySelectorAll('[data-dnd-id]')].map(x=>x.dataset.dndId);
-        _applyDndOrder(col, ids);
-      }
-      dragEl=null;
-    });
-    el.addEventListener('dragover', e=>{
-      e.preventDefault();
-      e.dataTransfer.dropEffect='move';
-      if(!dragEl||dragEl===el)return;
-      const r=el.getBoundingClientRect();
-      const mid=r.top+r.height/2;
-      if(e.clientY<mid) listEl.insertBefore(dragEl,el);
-      else el.after(dragEl);
-    });
-
-    el.setAttribute('draggable','true');
+    handle.addEventListener('mousedown', onStart);
+    handle.addEventListener('touchstart', onStart, {passive:false});
   });
 }
 
@@ -2385,6 +2405,7 @@ function openCreditModal(id){
     document.getElementById('cr-end').value=c.end||'';
     document.getElementById('cr-day').value=c.day||'';
     document.getElementById('cr-type').value=c.type||'Потребительский';
+    document.getElementById('cr-currency').value=c.currency||'RUB';
     setTimeout(crLiveCalc,50);
   }else{
     document.getElementById('cr-title').textContent='Кредит / ипотека';
@@ -2436,6 +2457,7 @@ async function doSaveCr(addRate){
     end,
     day:+document.getElementById('cr-day').value,
     type:document.getElementById('cr-type').value,
+    currency:document.getElementById('cr-currency').value||'RUB',
   };
   if(existId)item.id=existId;
   if(!item.name||!item.balance)return alert('Заполните название и остаток');
@@ -4845,46 +4867,90 @@ function renderAnalyticsPeriod(){
       m.setMonth(m.getMonth()+1);
     }
   });
-  // Плановые события в периоде
+  // Плановые события и доходы в периоде
   const planEvs=[];
+  const planIncs=[];
   let pm=new Date(Math.max(fromD,futureFrom));
   const pmEnd=new Date(toD);
   while(pm<=pmEnd){
-    getPlannedEventsForMonth(pm.getFullYear(),pm.getMonth()).filter(ev=>!ev.auto&&ev.type==='expense').forEach(ev=>{
+    const evs=getPlannedEventsForMonth(pm.getFullYear(),pm.getMonth()).filter(ev=>!ev.auto);
+    evs.filter(ev=>ev.type==='expense').forEach(ev=>{
       const evD=new Date(ev.date);evD.setHours(12);
       if(evD>=futureFrom&&evD>=fromD&&evD<=toD) planEvs.push({name:ev.name||ev.description||'Плановый расход',amount:ev.amount||0,currency:ev.currency||'RUB',date:ev.date,type:'plan'});
     });
+    evs.filter(ev=>ev.type==='income').forEach(ev=>{
+      const evD=new Date(ev.date);evD.setHours(12);
+      if(evD>=futureFrom&&evD>=fromD&&evD<=toD) planIncs.push({name:ev.name||ev.description||'Плановый доход',amount:ev.amount||0,currency:ev.currency||'RUB',date:ev.date,type:'planinc'});
+    });
+    // Monthly planned income (base): distribute to 1st of month if in range
+    const mp=getPlanForMonth(pm.getFullYear(),pm.getMonth());
+    const baseIncRUB=toRUB(mp.incomeUZS||0,'UZS')+(mp.incomeRUB||0)+toRUB(mp.incomeUSD||0,'USD');
+    if(baseIncRUB>0){
+      // Use mid-month as the representative date
+      const incDate=new Date(pm.getFullYear(),pm.getMonth(),15);
+      if(incDate>=futureFrom&&incDate>=fromD&&incDate<=toD){
+        planIncs.push({name:'Плановый доход ('+(pm.getMonth()+1)+'.'+pm.getFullYear()+')',amount:Math.round(baseIncRUB),currency:'RUB',date:incDate.toISOString().slice(0,10),type:'planinc'});
+      }
+    }
     pm=new Date(pm.getFullYear(),pm.getMonth()+1,1);
   }
   const upcomingRUB=upcoming.reduce((s,p)=>s+toRUB(p.amount,p.currency),0);
   const planEvRUB=planEvs.reduce((s,p)=>s+toRUB(p.amount,p.currency),0);
   const totalOblig=upcomingRUB+planEvRUB;
+  const planIncRUB=planIncs.reduce((s,p)=>s+toRUB(p.amount,p.currency),0);
+
+  // Баланс накопительных счётов (если период будущий — учитываем как стартовый)
+  const isFuturePeriod=fromD>todayD;
+  const liquidSavs=(S.assets||[]).filter(a=>a.assetType==='savings');
+  const savingsRUB=liquidSavs.reduce((s,a)=>s+toRUB(a.amount||0,a.currency||'RUB'),0);
 
   // Свободно = получено − потрачено − обязательные впереди
   const freeNow=incFact-expFact-debtFact; // уже потрачено из полученного
-  const afterOblig=freeNow-totalOblig;    // минус ещё предстоящие
+  const afterOblig=freeNow+planIncRUB-totalOblig+(isFuturePeriod?savingsRUB:0); // плюс плановые доходы минус обязательные
 
   const fmtRUB=v=>fmt(Math.round(v),'RUB');
 
   let html=`<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px">
-    <div style="background:var(--bg3);border-radius:10px;padding:10px 12px">
+    ${incFact>0||!isFuturePeriod?`<div style="background:var(--bg3);border-radius:10px;padding:10px 12px">
       <div style="font-size:10px;color:var(--text3);margin-bottom:3px">💰 Получено за период</div>
       <div style="font-size:16px;font-weight:700;color:var(--green)">${fmtRUB(incFact)}</div>
-    </div>
-    <div style="background:var(--bg3);border-radius:10px;padding:10px 12px">
+    </div>`:''}
+    ${expFact>0||!isFuturePeriod?`<div style="background:var(--bg3);border-radius:10px;padding:10px 12px">
       <div style="font-size:10px;color:var(--text3);margin-bottom:3px">💸 Потрачено</div>
       <div style="font-size:16px;font-weight:700;color:var(--red)">${fmtRUB(expFact)}</div>
-    </div>
+    </div>`:''}
     ${debtFact>0?`<div style="background:var(--bg3);border-radius:10px;padding:10px 12px">
       <div style="font-size:10px;color:var(--text3);margin-bottom:3px">🏦 Погашено кредитов</div>
       <div style="font-size:16px;font-weight:700;color:var(--purple)">${fmtRUB(debtFact)}</div>
     </div>`:''}
-    <div style="background:var(--bg3);border-radius:10px;padding:10px 12px">
+    ${isFuturePeriod&&savingsRUB>0?`<div style="background:var(--bg3);border-radius:10px;padding:10px 12px">
+      <div style="font-size:10px;color:var(--text3);margin-bottom:3px">📈 Накопительный счёт</div>
+      <div style="font-size:16px;font-weight:700;color:var(--green)">${fmtRUB(savingsRUB)}</div>
+    </div>`:''}
+    ${planIncRUB>0?`<div style="background:var(--bg3);border-radius:10px;padding:10px 12px">
+      <div style="font-size:10px;color:var(--text3);margin-bottom:3px">📥 Плановые доходы</div>
+      <div style="font-size:16px;font-weight:700;color:var(--green)">${fmtRUB(planIncRUB)}</div>
+    </div>`:''}
+    ${!isFuturePeriod?`<div style="background:var(--bg3);border-radius:10px;padding:10px 12px">
       <div style="font-size:10px;color:var(--text3);margin-bottom:3px">🆓 Свободно сейчас</div>
       <div style="font-size:16px;font-weight:700;color:${freeNow>=0?'var(--green)':'var(--red)'}">${fmtRUB(freeNow)}</div>
       <div style="font-size:10px;color:var(--text3)">получено − потрачено</div>
-    </div>
+    </div>`:''}
   </div>`;
+
+  if(planIncs.length>0){
+    html+=`<div style="background:rgba(16,185,129,.08);border:1px solid rgba(16,185,129,.2);border-radius:10px;padding:10px 12px;margin-bottom:8px">
+      <div style="font-size:11px;font-weight:700;color:var(--text2);margin-bottom:8px">📥 Ожидаемые доходы</div>`;
+    planIncs.sort((a,b)=>a.date>b.date?1:-1).forEach(p=>{
+      const pRUB=toRUB(p.amount,p.currency);
+      const origStr=p.currency!=='RUB'?`<div style="font-size:10px;color:var(--text3)">${fmt(p.amount,p.currency)}</div>`:'';
+      html+=`<div style="display:flex;justify-content:space-between;align-items:center;padding:4px 0;border-bottom:1px solid var(--border)">
+        <div><div style="font-size:12px">💚 ${p.name}</div><div style="font-size:10px;color:var(--text3)">${fmtD(p.date)}</div></div>
+        <div style="text-align:right"><div style="font-size:13px;font-weight:600;color:var(--green)">+${fmtRUB(pRUB)}</div>${origStr}</div>
+      </div>`;
+    });
+    html+=`</div>`;
+  }
 
   if(totalOblig>0){
     html+=`<div style="background:rgba(248,113,113,.08);border:1px solid rgba(248,113,113,.2);border-radius:10px;padding:10px 12px;margin-bottom:8px">
@@ -4902,13 +4968,18 @@ function renderAnalyticsPeriod(){
       <div style="font-size:14px;font-weight:700;color:var(--red)">−${fmtRUB(totalOblig)}</div>
     </div></div>`;
     html+=`<div style="background:var(--bg3);border-radius:10px;padding:10px 12px;display:flex;justify-content:space-between;align-items:center">
-      <div style="font-size:12px;color:var(--text2)">🏁 Останется после всех обязательных</div>
+      <div style="font-size:12px;color:var(--text2)">🏁 ${isFuturePeriod?'Останется с учётом доходов':'Останется после всех обязательных'}</div>
+      <div style="font-size:16px;font-weight:700;color:${afterOblig>=0?'var(--green)':'var(--red)'}">${fmtRUB(afterOblig)}</div>
+    </div>`;
+  } else if(planIncRUB>0){
+    html+=`<div style="background:var(--bg3);border-radius:10px;padding:10px 12px;display:flex;justify-content:space-between;align-items:center">
+      <div style="font-size:12px;color:var(--text2)">🏁 Останется</div>
       <div style="font-size:16px;font-weight:700;color:${afterOblig>=0?'var(--green)':'var(--red)'}">${fmtRUB(afterOblig)}</div>
     </div>`;
   } else {
     html+=`<div style="background:var(--bg3);border-radius:10px;padding:10px 12px;display:flex;justify-content:space-between;align-items:center">
       <div style="font-size:12px;color:var(--text2)">🏁 Нет обязательных платежей в периоде</div>
-      <div style="font-size:14px;font-weight:600;color:var(--green)">${fmtRUB(freeNow)}</div>
+      <div style="font-size:14px;font-weight:600;color:var(--green)">${fmtRUB(isFuturePeriod?savingsRUB:freeNow)}</div>
     </div>`;
   }
   el.innerHTML=html;
@@ -7038,76 +7109,305 @@ async function renderCreditSchedule(){
   `;
 }
 
-// Модал для импорта официального графика
+// ===== PDF SCHEDULE IMPORT =====
+let _pdfjs=null;
+async function _loadPdfJs(){
+  if(_pdfjs)return _pdfjs;
+  await new Promise((res,rej)=>{
+    if(window.pdfjsLib){_pdfjs=window.pdfjsLib;res();return;}
+    const s=document.createElement('script');
+    s.src='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';
+    s.onload=()=>{
+      window.pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+      _pdfjs=window.pdfjsLib;res();
+    };
+    s.onerror=rej;
+    document.head.appendChild(s);
+  });
+  return _pdfjs;
+}
+
+async function _extractPdfText(file){
+  const lib=await _loadPdfJs();
+  const buf=await file.arrayBuffer();
+  const pdf=await lib.getDocument({data:buf}).promise;
+  let text='';
+  for(let p=1;p<=pdf.numPages;p++){
+    const page=await pdf.getPage(p);
+    const content=await page.getTextContent();
+    // Sort items by Y position (top to bottom), then X (left to right)
+    const items=content.items.slice().sort((a,b)=>{
+      const dy=Math.round(b.transform[5])-Math.round(a.transform[5]);
+      return dy!==0?dy:a.transform[4]-b.transform[4];
+    });
+    // Group into lines by Y coordinate
+    let curY=null,line=[];
+    const lines=[];
+    items.forEach(it=>{
+      const y=Math.round(it.transform[5]);
+      if(curY===null)curY=y;
+      if(Math.abs(y-curY)>4){lines.push(line.map(x=>x.str).join(' '));line=[];curY=y;}
+      line.push(it);
+    });
+    if(line.length)lines.push(line.map(x=>x.str).join(' '));
+    text+=lines.join('\n')+'\n';
+  }
+  return text;
+}
+
+function _parseScheduleText(text){
+  // Normalize: replace non-breaking spaces, commas in numbers
+  const lines=text.split('\n').map(l=>l.replace(/ /g,' ').trim()).filter(l=>l);
+
+  // Date patterns: dd.mm.yyyy or dd/mm/yyyy or yyyy-mm-dd
+  const dateRe=/\b(\d{2}[.\/-]\d{2}[.\/-]\d{4}|\d{4}-\d{2}-\d{2})\b/;
+  // Number: may have spaces as thousands separator, comma as decimal
+  const numRe=/-?[\d\s]+[,.]?\d*/;
+
+  function parseNum(s){return parseFloat(s.replace(/\s/g,'').replace(',','.'))||0;}
+  function parseDate(s){
+    s=s.trim();
+    if(/^\d{4}-\d{2}-\d{2}$/.test(s))return s;
+    const[d,m,y]=s.split(/[.\/-]/);
+    return`${y}-${m.padStart(2,'0')}-${d.padStart(2,'0')}`;
+  }
+
+  const payments=[];
+
+  // Strategy 1: find lines with date + 3-5 numbers (most bank formats)
+  // Columns: [n] date total_payment principal interest [balance]
+  for(const line of lines){
+    const dm=line.match(dateRe);
+    if(!dm)continue;
+    const dateStr=parseDate(dm[1]);
+    // Extract all numbers from the line (excluding date)
+    const rest=line.replace(dm[0],'');
+    const nums=[...rest.matchAll(/-?[\d\s]*[\d]+(?:[,.][\d]+)?/g)]
+      .map(m=>parseNum(m[0]))
+      .filter(n=>!isNaN(n)&&Math.abs(n)>0.001);
+    if(nums.length<2)continue;
+
+    let principal=0,interest=0,total=0,balance=0;
+
+    if(nums.length>=4){
+      // Format: [n?] total principal interest balance  OR  [n?] principal interest total balance
+      // Try to identify columns by magnitude — balance is usually largest decreasing
+      // Most common RU bank format: платёж, основной долг, проценты, остаток
+      // Skip leading small integer (row number)
+      let start=0;
+      if(nums[0]>0&&nums[0]<500&&Number.isInteger(nums[0]))start=1;
+      const ns=nums.slice(start);
+      if(ns.length>=4){
+        // Heuristic: last column is balance (largest), columns 0-2 are payment breakdown
+        // Check: total ≈ principal + interest
+        const combos=[
+          [ns[0],ns[1],ns[2],ns[3]], // total, principal, interest, balance
+          [ns[1],ns[2],ns[0],ns[3]], // principal, interest, total, balance
+        ];
+        for(const[t,pr,int,bal] of combos){
+          if(Math.abs((pr+int)-t)<1.0){
+            total=t;principal=pr;interest=int;balance=bal;break;
+          }
+        }
+        if(!principal&&!interest){
+          // Fallback: assume order is principal, interest, total, balance
+          principal=ns[0];interest=ns[1];total=ns[2]||principal+interest;balance=ns[3]||0;
+        }
+      } else if(ns.length===3){
+        // date principal interest balance  OR  date total principal interest
+        if(Math.abs((ns[0]+ns[1])-ns[2])<1.0){principal=ns[0];interest=ns[1];total=ns[2];balance=0;}
+        else{total=ns[0];principal=ns[1];interest=ns[2];balance=0;}
+      }
+    } else if(nums.length===3){
+      let start=0;
+      if(nums[0]>0&&nums[0]<500&&Number.isInteger(nums[0]))start=1;
+      const ns=nums.slice(start);
+      if(ns.length>=2){principal=ns[0];interest=ns[1];total=Math.round((principal+interest)*100)/100;}
+    } else if(nums.length===2){
+      principal=nums[0];interest=nums[1];total=Math.round((principal+interest)*100)/100;
+    }
+
+    if(principal>0||interest>0){
+      payments.push({date:dateStr,principal:Math.round(principal*100)/100,interest:Math.round(interest*100)/100,total:Math.round((total||principal+interest)*100)/100,balance:Math.round(balance*100)/100});
+    }
+  }
+
+  return payments;
+}
+
+function _applyBalances(payments,creditBalance){
+  // Recalculate balances from current balance forward
+  const today=new Date();today.setHours(0,0,0,0);
+  // Find first future payment index
+  let futureIdx=payments.findIndex(p=>new Date(p.date)>=today);
+  if(futureIdx<0)futureIdx=0;
+  let bal=creditBalance;
+  for(let i=futureIdx;i<payments.length;i++){
+    bal=Math.max(0,Math.round((bal-payments[i].principal)*100)/100);
+    payments[i].balance=bal;
+  }
+  return payments;
+}
+
 function openSchedImport(creditId){
   const c=S.credits.find(x=>x.id===creditId);if(!c)return;
-  // Простая форма — вставить данные в формате: дата ОД %%
-  const existing=``;
-  const html=`<div style="padding:16px">
-    <div style="font-size:15px;font-weight:700;margin-bottom:12px">График: ${c.name}</div>
-    <div style="font-size:12px;color:var(--text2);margin-bottom:8px">Вставьте строки графика, по одной на строку:<br><code style="font-size:11px;color:var(--text3)">22.11.2026 1283.2 14866.8<br>22.12.2026 4444.59 11705.41</code><br><span style="font-size:11px">Формат: дата ОД %%  (разделитель — пробел или Tab)</span></div>
-    <textarea id="sched-import-ta" class="fi" style="height:200px;font-family:monospace;font-size:12px" placeholder="22.11.2026 1283.2 14866.8\n22.12.2026 4444.59 11705.41\n..."></textarea>
-    <div id="sched-import-err" style="color:var(--red);font-size:12px;margin-top:6px;display:none"></div>
-    <div style="display:flex;gap:8px;margin-top:12px">
-      <button class="btn btn-ghost" style="flex:1" onclick="document.getElementById('sched-import-modal').style.display='none'">Отмена</button>
-      <button class="btn" style="flex:1" onclick="saveSchedImport('${creditId}')">Сохранить</button>
-    </div>
-  </div>`;
   let m=document.getElementById('sched-import-modal');
   if(!m){m=document.createElement('div');m.id='sched-import-modal';m.className='mbg';document.body.appendChild(m);}
-  m.innerHTML=`<div class="modal">${html}</div>`;
+  m.innerHTML=`<div class="modal" style="max-height:90vh;overflow-y:auto">
+    <div class="mtitle">График платежей: ${c.name}</div>
+
+    <div style="background:var(--bg3);border-radius:10px;padding:12px;margin-bottom:14px">
+      <div style="font-size:13px;font-weight:600;margin-bottom:8px">📄 Загрузить PDF из банка</div>
+      <div style="font-size:12px;color:var(--text2);margin-bottom:10px">Загрузите PDF-файл с графиком платежей. Поддерживаются форматы большинства банков СНГ.</div>
+      <label style="display:block;border:2px dashed var(--border2);border-radius:10px;padding:20px;text-align:center;cursor:pointer;transition:border-color .2s" id="pdf-drop-zone">
+        <input type="file" accept=".pdf" id="sched-pdf-input" style="display:none" onchange="handleSchedPdf('${creditId}',this)">
+        <div style="font-size:28px;margin-bottom:6px">📂</div>
+        <div style="font-size:13px;color:var(--text2)">Нажмите чтобы выбрать PDF</div>
+        <div style="font-size:11px;color:var(--text3);margin-top:4px">Файл обрабатывается в браузере, никуда не отправляется</div>
+      </label>
+      <div id="pdf-parse-status" style="display:none;margin-top:10px;padding:10px;border-radius:8px;font-size:13px"></div>
+    </div>
+
+    <div style="position:relative;text-align:center;margin-bottom:14px">
+      <div style="position:absolute;top:50%;left:0;right:0;border-top:1px solid var(--border)"></div>
+      <span style="position:relative;background:var(--bg2);padding:0 10px;font-size:12px;color:var(--text3)">или вставьте текст вручную</span>
+    </div>
+
+    <div style="font-size:12px;color:var(--text2);margin-bottom:6px">Скопируйте строки из таблицы графика (дата, основной долг, проценты):</div>
+    <div style="font-size:11px;color:var(--text3);margin-bottom:8px;padding:8px;background:var(--bg3);border-radius:8px;font-family:monospace">
+      22.11.2026&nbsp;&nbsp;14&nbsp;866,80&nbsp;&nbsp;1&nbsp;283,20&nbsp;&nbsp;13&nbsp;583,60<br>
+      22.12.2026&nbsp;&nbsp;11&nbsp;705,41&nbsp;&nbsp;4&nbsp;444,59&nbsp;&nbsp;9&nbsp;138,99
+    </div>
+    <textarea id="sched-import-ta" class="fi" style="height:160px;font-family:monospace;font-size:12px" placeholder="Вставьте скопированный текст из PDF или таблицы..."></textarea>
+    <div id="sched-import-err" style="color:var(--red);font-size:12px;margin-top:6px;display:none"></div>
+
+    <div id="sched-preview" style="display:none;margin-top:12px">
+      <div style="font-size:13px;font-weight:600;margin-bottom:8px;color:var(--green)">✅ Распознано платежей: <span id="sched-preview-count"></span></div>
+      <div id="sched-preview-table" style="max-height:200px;overflow-y:auto;border:1px solid var(--border);border-radius:8px"></div>
+    </div>
+
+    <div class="factions" style="margin-top:14px">
+      <button class="btn btn-ghost" onclick="document.getElementById('sched-import-modal').style.display='none'">Отмена</button>
+      <button class="btn" onclick="saveSchedImport('${creditId}')">Сохранить график</button>
+    </div>
+  </div>`;
   m.style.display='flex';
   m.onclick=e=>{if(e.target===m)m.style.display='none';};
+  // Label click → file input
+  document.getElementById('pdf-drop-zone').onclick=()=>document.getElementById('sched-pdf-input').click();
+  // Live preview on textarea change
+  document.getElementById('sched-import-ta').addEventListener('input',()=>_updateSchedPreview());
+}
+
+async function handleSchedPdf(creditId,input){
+  const file=input.files[0];if(!file)return;
+  const statusEl=document.getElementById('pdf-parse-status');
+  statusEl.style.display='';
+  statusEl.style.background='var(--bg3)';
+  statusEl.style.color='var(--text2)';
+  statusEl.textContent='⏳ Загрузка PDF.js...';
+  try{
+    await _loadPdfJs();
+    statusEl.textContent='⏳ Извлечение текста...';
+    const text=await _extractPdfText(file);
+    statusEl.textContent='⏳ Анализ данных...';
+    const payments=_parseScheduleText(text);
+    if(payments.length===0){
+      statusEl.style.background='rgba(248,113,113,.1)';
+      statusEl.style.color='var(--red)';
+      statusEl.textContent='❌ Не удалось распознать таблицу платежей. Попробуйте вставить текст вручную.';
+      // Show raw extracted text in textarea for manual editing
+      document.getElementById('sched-import-ta').value=text.substring(0,3000);
+      return;
+    }
+    statusEl.style.background='rgba(16,185,129,.1)';
+    statusEl.style.color='var(--green)';
+    statusEl.textContent=`✅ Успешно распознано ${payments.length} платежей из PDF`;
+    _showSchedPreview(payments);
+    // Store for saving
+    window._schedParsed={creditId,payments};
+  }catch(e){
+    statusEl.style.background='rgba(248,113,113,.1)';
+    statusEl.style.color='var(--red)';
+    statusEl.textContent='❌ Ошибка: '+e.message;
+  }
+}
+
+function _showSchedPreview(payments){
+  const el=document.getElementById('sched-preview');
+  const countEl=document.getElementById('sched-preview-count');
+  const tableEl=document.getElementById('sched-preview-table');
+  if(!el)return;
+  el.style.display='';
+  countEl.textContent=payments.length;
+  const fmtD=s=>{if(!s)return'';const[y,m,d]=s.split('-');return`${d}.${m}.${y}`;};
+  const fmtN=n=>n?n.toLocaleString('ru-RU',{maximumFractionDigits:2}):'—';
+  tableEl.innerHTML=`<table style="width:100%;font-size:11px;border-collapse:collapse">
+    <thead><tr style="background:var(--bg3);position:sticky;top:0">
+      <th style="padding:6px 8px;text-align:left;color:var(--text2)">Дата</th>
+      <th style="padding:6px 8px;text-align:right;color:var(--green)">ОД</th>
+      <th style="padding:6px 8px;text-align:right;color:var(--red)">%%</th>
+      <th style="padding:6px 8px;text-align:right;color:var(--text2)">Итого</th>
+    </tr></thead>
+    <tbody>${payments.map((p,i)=>`<tr style="${i%2===0?'':'background:var(--bg3)'}">
+      <td style="padding:5px 8px">${fmtD(p.date)}</td>
+      <td style="padding:5px 8px;text-align:right;color:var(--green)">${fmtN(p.principal)}</td>
+      <td style="padding:5px 8px;text-align:right;color:var(--red)">${fmtN(p.interest)}</td>
+      <td style="padding:5px 8px;text-align:right">${fmtN(p.total)}</td>
+    </tr>`).join('')}</tbody>
+  </table>`;
+}
+
+function _updateSchedPreview(){
+  const text=document.getElementById('sched-import-ta')?.value||'';
+  if(!text.trim()){document.getElementById('sched-preview').style.display='none';window._schedParsed=null;return;}
+  const payments=_parseScheduleText(text);
+  if(payments.length>0){_showSchedPreview(payments);window._schedParsed={payments};}
+  else{document.getElementById('sched-preview').style.display='none';window._schedParsed=null;}
 }
 
 async function saveSchedImport(creditId){
-  const ta=document.getElementById('sched-import-ta');
   const errEl=document.getElementById('sched-import-err');
-  const lines=ta.value.trim().split('\n').filter(l=>l.trim());
-  const payments=[];
-  let err=null;
-  for(let i=0;i<lines.length;i++){
-    const parts=lines[i].trim().split(/[\s\t,;]+/);
-    if(parts.length<3){err=`Строка ${i+1}: нужно 3 значения (дата ОД %%)`;break;}
-    // Парсим дату дд.мм.гггг или гггг-мм-дд
-    let dateStr=parts[0];
-    if(dateStr.includes('.')){const[d,m,y]=dateStr.split('.');dateStr=`${y}-${m.padStart(2,'0')}-${d.padStart(2,'0')}`;}
-    const principal=parseFloat(parts[1].replace(',','.'));
-    const interest=parseFloat(parts[2].replace(',','.'));
-    if(isNaN(principal)||isNaN(interest)){err=`Строка ${i+1}: не удалось прочитать числа`;break;}
-    const total=Math.round((principal+interest)*100)/100;
-    // Считаем остаток
-    const prevBal=i===0?(payments.length===0?null:null):payments[i-1].balance;
-    payments.push({n:i+1,date:dateStr,principal,interest,total,balance:0});
+  errEl.style.display='none';
+
+  // Use pre-parsed data if available, else parse textarea
+  let payments=window._schedParsed?.payments;
+  if(!payments||window._schedParsed?.creditId&&window._schedParsed.creditId!==creditId){
+    const text=document.getElementById('sched-import-ta')?.value||'';
+    payments=_parseScheduleText(text);
   }
-  if(err){errEl.textContent=err;errEl.style.display='';return;}
-  // Восстанавливаем балансы — нужен начальный остаток
+  if(!payments||payments.length===0){
+    // Fallback: old line-by-line parser
+    const ta=document.getElementById('sched-import-ta');
+    const lines=(ta?.value||'').trim().split('\n').filter(l=>l.trim());
+    let err=null;
+    payments=[];
+    for(let i=0;i<lines.length;i++){
+      const parts=lines[i].trim().split(/[\s\t]+/);
+      if(parts.length<3){err=`Строка ${i+1}: нужно минимум 3 значения`;break;}
+      let dateStr=parts[0];
+      if(dateStr.includes('.')){const[d,m,y]=dateStr.split('.');dateStr=`${y}-${m.padStart(2,'0')}-${d.padStart(2,'0')}`;}
+      const principal=parseFloat(parts[1].replace(',','.'));
+      const interest=parseFloat(parts[2].replace(',','.'));
+      if(isNaN(principal)||isNaN(interest)){err=`Строка ${i+1}: не удалось прочитать числа`;break;}
+      payments.push({date:dateStr,principal,interest,total:Math.round((principal+interest)*100)/100,balance:0});
+    }
+    if(err){errEl.textContent=err;errEl.style.display='';return;}
+  }
+  if(!payments.length){errEl.textContent='Нет данных для сохранения';errEl.style.display='';return;}
+
+  // Add sequence numbers
+  payments=payments.map((p,i)=>({n:i+1,...p}));
+
+  // Recalculate balances from current credit balance
   const c=S.credits.find(x=>x.id===creditId);
-  if(c){
-    // Идём с конца: balance[last]=0, восстанавливаем назад
-    let bal=0;
-    for(let i=payments.length-1;i>=0;i--){
-      payments[i].balance=Math.round((bal+payments[i].principal)*100)/100;
-      // Не совсем верно — берём из первого известного остатка если он есть
-    }
-    // Лучше — берём текущий остаток и идём вперёд
-    // Находим первый будущий платёж
-    const today=new Date(); today.setHours(0,0,0,0);
-    let startBal=c.balance;
-    let started=false;
-    for(let i=0;i<payments.length;i++){
-      const pd=new Date(payments[i].date); pd.setHours(0,0,0,0);
-      if(!started&&pd>=today){started=true;bal=startBal;}
-      if(started){
-        bal=Math.max(0,Math.round((bal-payments[i].principal)*100)/100);
-        payments[i].balance=bal;
-      }
-    }
-  }
+  if(c)payments=_applyBalances(payments,c.balance);
+
   try{
-    await db.collection('credit_schedule').doc(creditId).set({creditId,source:'manual',payments,updatedAt:new Date().toISOString()});
+    await db.collection('credit_schedule').doc(creditId).set({creditId,source:'pdf',payments,updatedAt:new Date().toISOString()});
     document.getElementById('sched-import-modal').style.display='none';
-    showToast('График сохранён ✅');
+    window._schedParsed=null;
+    showToast(`График сохранён: ${payments.length} платежей ✅`);
     renderCreditSchedule();
   }catch(e){errEl.textContent='Ошибка сохранения: '+e.message;errEl.style.display='';}
 }
