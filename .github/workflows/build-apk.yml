@@ -28,9 +28,6 @@ jobs:
           java-version: '17'
           distribution: 'temurin'
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
-
       - name: Add Android platform
         run: npx cap add android
 
@@ -42,6 +39,8 @@ jobs:
 
       - name: Build debug APK
         run: cd android && ./gradlew assembleDebug --no-daemon
+        env:
+          ANDROID_HOME: ${{ env.ANDROID_SDK_ROOT }}
 
       - name: Get version date
         id: date
