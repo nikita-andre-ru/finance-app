@@ -1,0 +1,26 @@
+{
+  "name": "finance-app",
+  "version": "1.0.0",
+  "description": "",
+  "main": "sw.js",
+  "scripts": {
+    "build": "echo 'Static app, no build needed'",
+    "sync": "npx cap sync android"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/nikita-andre-ru/finance-app.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "bugs": {
+    "url": "https://github.com/nikita-andre-ru/finance-app/issues"
+  },
+  "homepage": "https://github.com/nikita-andre-ru/finance-app#readme",
+  "dependencies": {
+    "@capacitor/android": "^9.0.0",
+    "@capacitor/cli": "^8.6.3",
+    "@capacitor/core": "^9.0.0"
+  }
+}
