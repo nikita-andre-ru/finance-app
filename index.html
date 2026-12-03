@@ -3022,7 +3022,10 @@ function renderAssets(){
       const _daysAccrued=_trackFrom?Math.max(0,Math.round((new Date(today())-new Date(_trackFrom))/86400000)):0;
       const _depStart=(!isSavingsCard&&a.start)?a.start:'';
       const _daysShow=_depStart?Math.max(0,Math.round((new Date(today())-new Date(_depStart))/86400000)-1):_daysAccrued;
-      const _dbgLine=`<div style="font-size:10px;color:var(--text3);margin-top:2px">🔍 amount=${fmt(a.amount,cur)} trackFrom=${a.trackFrom||'—'} accruedStart=${a.accruedStart||0} moves=${(window.S?.transactions||[]).filter(t=>t.type==='transfer'&&(t.accountId===a.id||t.accountId==='asset:'+a.id||t.toAccountId===a.id||t.toAccountId==='asset:'+a.id)).length}</div>`;
+      const _dbgMoves=(window.S?.transactions||[]).filter(t=>t.type==='transfer'&&(t.accountId===a.id||t.accountId==='asset:'+a.id||t.toAccountId===a.id||t.toAccountId==='asset:'+a.id));
+      const _dbgWithdraw=_dbgMoves.filter(t=>t.accountId===a.id||t.accountId==='asset:'+a.id).reduce((s,t)=>s+(t.amount||0),0);
+      const _dbgDeposit=_dbgMoves.filter(t=>t.toAccountId===a.id||t.toAccountId==='asset:'+a.id).reduce((s,t)=>s+(t.toAmount||t.amount||0),0);
+      const _dbgLine=`<div style="font-size:10px;color:var(--text3);margin-top:2px">🔍 trackFrom=${a.trackFrom||'—'} accruedStart=${a.accruedStart||0} moves=${_dbgMoves.length} снято=${fmt(_dbgWithdraw,cur)} пополнено=${fmt(_dbgDeposit,cur)}</div>`;
       const accruedLine=accrued>0?`<div style="font-size:11px;margin-top:1px">Начислено: <span style="color:var(--yellow)">+${fmt(accrued,cur)}</span>${_daysShow>0?` <span style="color:var(--text2)">за ${_daysShow} дн.</span>`:''}${isSavingsCard&&dailyAccrual?` · <span style="color:var(--text2)">+${fmt(dailyAccrual,cur)}/день</span>`:''}${totalInc&&!isSavingsCard?` · За срок: <span style="color:var(--green)">+${fmt(totalInc,cur)}</span>`:''}${a.end&&!isSavingsCard?` · до ${fmtD(a.end)}`:''}</div>${_dbgLine}`:_dbgLine;
       return`<div class="item" data-dnd-id="${a.id}" onclick="openDetailDrawer('asset','${a.id}')" style="cursor:pointer">
         ${isManualAst?`<div class="dnd-handle" onclick="event.stopPropagation()">⠿</div>`:''}
