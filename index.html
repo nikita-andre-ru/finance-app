@@ -2825,7 +2825,7 @@ function calcDepositAccrued(dep, asOf){
 
     // Идём по дням и считаем проценты
     let interest=0;
-    const totalDays=Math.round((asOf-trackDate)/86400000)+1; // +1 to include today
+    const totalDays=Math.round((asOf-trackDate)/86400000); // days elapsed since trackFrom
     let runBal=bal;
     for(let i=0;i<totalDays;i++){
       const dayDate=new Date(trackDate); dayDate.setDate(dayDate.getDate()+i);
