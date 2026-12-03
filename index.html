@@ -1556,9 +1556,10 @@ async function _syncFromSupabase(){
   if(!_isOnline)return;
   try{
     const cols=['credits','loans','closedLoans','closedCredits','assets','transactions','accounts','creditCards'];
-    const results=await Promise.all(cols.map(col=>sbGetAll(col).catch(()=>null)));
-    // Also flush any pending IDB queue to Supabase first
+    // Flush pending writes/deletes FIRST, then fetch — so deletions are applied before we reload
     await _loadQueueFromIDB();
+    await _flushQueue();
+    const results=await Promise.all(cols.map(col=>sbGetAll(col).catch(()=>null)));
     let changed=false;
     cols.forEach((col,i)=>{
       if(results[i]===null)return;// network error — keep local
