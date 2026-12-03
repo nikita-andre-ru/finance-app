@@ -1673,7 +1673,7 @@ function getPlanForMonth(year, month){
 
 // ===== HELPERS =====
 function fmtD(d){if(!d)return'—';return new Date(d).toLocaleDateString('ru-RU',{day:'numeric',month:'short'});}
-function today(){return new Date().toISOString().split('T')[0];}
+function today(){const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
 function getPrimary(){return S.accounts.find(a=>a.primary)||S.accounts[0]||null;}
 function accName(id){
   if(!id)return'—';
