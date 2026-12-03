@@ -2209,51 +2209,42 @@ function _applyDndOrder(col,ids){
 }
 
 function _initDnd(listEl, col){
-  let dragEl=null;
+  let dragEl=null, ghost=null, placeholder=null, offsetY=0;
 
-  function getXY(e){
-    const t=e.touches?e.touches[0]:(e.changedTouches?e.changedTouches[0]:e);
-    return {x:t.clientX, y:t.clientY};
-  }
-
-  function findOver(x, y){
-    // find item under pointer (skip dragEl itself)
-    const items=[...listEl.querySelectorAll('[data-dnd-id]')].filter(el=>el!==dragEl);
-    for(const item of items){
-      const r=item.getBoundingClientRect();
-      if(y>=r.top && y<=r.bottom && x>=r.left && x<=r.right) return item;
-    }
-    // fallback: nearest by Y center
-    let best=null, bestD=Infinity;
-    for(const item of items){
-      const r=item.getBoundingClientRect();
-      const cy=r.top+r.height/2;
-      const d=Math.abs(y-cy);
-      if(d<bestD){bestD=d;best={item,cy};}
-    }
-    return best?best.item:null;
-  }
+  function getY(e){return e.touches?e.touches[0].clientY:(e.changedTouches?e.changedTouches[0].clientY:e.clientY);}
 
   function onMove(e){
     if(!dragEl)return;
     e.preventDefault();
-    const {x,y}=getXY(e);
-    const over=findOver(x,y);
+    const y=getY(e);
+    // move ghost
+    ghost.style.top=(y-offsetY)+'px';
+    // find insertion point among placeholders/real items
+    const items=[...listEl.querySelectorAll('[data-dnd-id]')].filter(el=>el!==placeholder);
+    let insertBefore=null;
+    for(const item of items){
+      const r=item.getBoundingClientRect();
+      if(y < r.top+r.height/2){insertBefore=item;break;}
+    }
     listEl.querySelectorAll('[data-dnd-id]').forEach(el=>el.classList.remove('dnd-over'));
-    if(over){
-      over.classList.add('dnd-over');
-      const r=over.getBoundingClientRect();
-      if(y < r.top+r.height/2) listEl.insertBefore(dragEl, over);
-      else over.after(dragEl);
+    if(insertBefore){
+      insertBefore.classList.add('dnd-over');
+      listEl.insertBefore(placeholder,insertBefore);
+    } else {
+      listEl.appendChild(placeholder);
     }
   }
 
-  function onEnd(e){
+  function onEnd(){
     if(!dragEl)return;
+    // remove ghost
+    ghost.remove(); ghost=null;
+    // restore dragged element in place of placeholder
     dragEl.style.opacity='';
-    dragEl.style.boxShadow='';
+    dragEl.style.display='';
+    listEl.insertBefore(dragEl, placeholder);
+    placeholder.remove(); placeholder=null;
     listEl.querySelectorAll('[data-dnd-id]').forEach(el=>el.classList.remove('dnd-over'));
-    listEl.style.userSelect='';
     document.body.style.userSelect='';
     const ids=[...listEl.querySelectorAll('[data-dnd-id]')].map(x=>x.dataset.dndId);
     _applyDndOrder(col, ids);
@@ -2271,9 +2262,21 @@ function _initDnd(listEl, col){
       e.preventDefault();
       e.stopPropagation();
       dragEl=el;
-      el.style.opacity='0.5';
-      el.style.boxShadow='0 4px 16px rgba(0,0,0,0.3)';
-      listEl.style.userSelect='none';
+      const r=el.getBoundingClientRect();
+      const y=getY(e);
+      offsetY=y-r.top;
+      // create placeholder (empty slot with same height)
+      placeholder=document.createElement('div');
+      placeholder.style.cssText=`height:${r.height}px;border:2px dashed var(--accent);border-radius:var(--r2);opacity:0.5;margin:2px 0;box-sizing:border-box;`;
+      placeholder.dataset.dndId='__placeholder__';
+      listEl.insertBefore(placeholder, el);
+      // create floating ghost
+      ghost=el.cloneNode(true);
+      ghost.style.cssText=`position:fixed;left:${r.left}px;top:${r.top}px;width:${r.width}px;z-index:9999;opacity:0.95;box-shadow:0 8px 24px rgba(0,0,0,0.4);pointer-events:none;border-radius:var(--r2);background:var(--bg2);`;
+      document.body.appendChild(ghost);
+      // hide original
+      el.style.opacity='0';
+      el.style.display='none';
       document.body.style.userSelect='none';
       document.addEventListener('mousemove',onMove);
       document.addEventListener('mouseup',onEnd);
