@@ -61,7 +61,7 @@ body{background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSy
 .ibtns{display:flex;gap:5px;flex-shrink:0;}
 .dnd-handle{cursor:grab;color:var(--text3);font-size:16px;padding:0 4px 0 0;flex-shrink:0;touch-action:none;user-select:none;}
 .dnd-handle:active{cursor:grabbing;}
-[data-dnd-id].dnd-over{outline:2px solid var(--accent);outline-offset:-2px;border-radius:var(--r2);}
+[data-dnd-id].dnd-over{}
 [draggable=true]{cursor:default;}
 .prog{background:var(--bg4);border-radius:100px;height:5px;margin-top:7px;overflow:hidden;}
 .progb{height:5px;border-radius:100px;}
@@ -2217,34 +2217,24 @@ function _initDnd(listEl, col){
     if(!dragEl)return;
     e.preventDefault();
     const y=getY(e);
-    // move ghost
     ghost.style.top=(y-offsetY)+'px';
-    // find insertion point among placeholders/real items
-    const items=[...listEl.querySelectorAll('[data-dnd-id]')].filter(el=>el!==placeholder);
+    // find where to insert placeholder: between real items (excluding dragEl)
+    const items=[...listEl.children].filter(el=>el!==dragEl&&el!==placeholder);
     let insertBefore=null;
     for(const item of items){
       const r=item.getBoundingClientRect();
       if(y < r.top+r.height/2){insertBefore=item;break;}
     }
-    listEl.querySelectorAll('[data-dnd-id]').forEach(el=>el.classList.remove('dnd-over'));
-    if(insertBefore){
-      insertBefore.classList.add('dnd-over');
-      listEl.insertBefore(placeholder,insertBefore);
-    } else {
-      listEl.appendChild(placeholder);
-    }
+    if(insertBefore) listEl.insertBefore(placeholder, insertBefore);
+    else listEl.appendChild(placeholder);
   }
 
   function onEnd(){
     if(!dragEl)return;
-    // remove ghost
     ghost.remove(); ghost=null;
-    // restore dragged element in place of placeholder
-    dragEl.style.opacity='';
     dragEl.style.display='';
     listEl.insertBefore(dragEl, placeholder);
     placeholder.remove(); placeholder=null;
-    listEl.querySelectorAll('[data-dnd-id]').forEach(el=>el.classList.remove('dnd-over'));
     document.body.style.userSelect='';
     const ids=[...listEl.querySelectorAll('[data-dnd-id]')].map(x=>x.dataset.dndId);
     _applyDndOrder(col, ids);
@@ -2263,20 +2253,16 @@ function _initDnd(listEl, col){
       e.stopPropagation();
       dragEl=el;
       const r=el.getBoundingClientRect();
-      const y=getY(e);
-      offsetY=y-r.top;
-      // create placeholder (empty slot with same height)
+      offsetY=getY(e)-r.top;
+      // placeholder — пустое место куда встанет элемент
       placeholder=document.createElement('div');
-      placeholder.style.cssText=`height:${r.height}px;border:2px dashed var(--accent);border-radius:var(--r2);opacity:0.5;margin:2px 0;box-sizing:border-box;`;
-      placeholder.dataset.dndId='__placeholder__';
+      placeholder.style.cssText=`height:${r.height}px;border:2px dashed var(--accent);border-radius:var(--r2);box-sizing:border-box;transition:none;`;
       listEl.insertBefore(placeholder, el);
-      // create floating ghost
-      ghost=el.cloneNode(true);
-      ghost.style.cssText=`position:fixed;left:${r.left}px;top:${r.top}px;width:${r.width}px;z-index:9999;opacity:0.95;box-shadow:0 8px 24px rgba(0,0,0,0.4);pointer-events:none;border-radius:var(--r2);background:var(--bg2);`;
-      document.body.appendChild(ghost);
-      // hide original
-      el.style.opacity='0';
       el.style.display='none';
+      // ghost — летит за пальцем
+      ghost=el.cloneNode(true);
+      ghost.style.cssText=`position:fixed;left:${r.left}px;top:${r.top}px;width:${r.width}px;z-index:9999;opacity:0.92;box-shadow:0 8px 32px rgba(0,0,0,0.5);pointer-events:none;border-radius:var(--r2);background:var(--bg2);transform:scale(1.02);`;
+      document.body.appendChild(ghost);
       document.body.style.userSelect='none';
       document.addEventListener('mousemove',onMove);
       document.addEventListener('mouseup',onEnd);
