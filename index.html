@@ -1487,6 +1487,73 @@ async function loadKV(path){
   return null;
 }
 
+// ===== BALANCE CALCULATION (derived from transactions, never stored) =====
+// Returns current balance for an account or asset by computing from initialBalance + transactions
+function calcBalance(id){
+  // Find the account or asset
+  const isAsset=id.startsWith('asset:');
+  const realId=isAsset?id.slice(6):id;
+  let acc=isAsset?(S.assets||[]).find(x=>x.id===realId):(S.accounts||[]).find(x=>x.id===realId);
+  if(!acc)return 0;
+  // initialBalance is the balance at migration time (or at account creation)
+  const initBal=isAsset?(acc.initialAmount??acc.amount??0):(acc.initialBalance??acc.balance??0);
+  // Sum all transactions since migration date (or all if no migration date)
+  const since=acc.balanceSince||null;
+  let delta=0;
+  (S.transactions||[]).forEach(tx=>{
+    if(since&&tx.date<since)return;
+    if(tx.type==='transfer'){
+      // Debit from source
+      const fromId=tx.accountId; // may or may not have 'asset:' prefix
+      const fromReal=fromId&&fromId.startsWith('asset:')?fromId.slice(6):fromId;
+      if(fromReal===realId&&(!isAsset||fromId.startsWith('asset:'))&&(isAsset||!fromId.startsWith('asset:')))
+        delta-=(tx.amount||0);
+      else if(fromReal===realId&&isAsset&&fromId===realId) // asset stored without prefix sometimes
+        delta-=(tx.amount||0);
+      // Credit to destination
+      const toId=tx.toAccountId;
+      const toReal=toId&&toId.startsWith('asset:')?toId.slice(6):toId;
+      if(toReal===realId&&(!isAsset||toId.startsWith('asset:'))&&(isAsset||!toId.startsWith('asset:')))
+        delta+=(tx.toAmount??tx.amount??0);
+      else if(toReal===realId&&isAsset&&toId===realId)
+        delta+=(tx.toAmount??tx.amount??0);
+    } else {
+      // Income/expense
+      const txAccId=tx.accountId;
+      const txReal=txAccId&&txAccId.startsWith('asset:')?txAccId.slice(6):txAccId;
+      const txIsAsset=txAccId&&txAccId.startsWith('asset:');
+      if(txReal===realId&&txIsAsset===isAsset){
+        if(tx.type==='income')delta+=(tx.amount||0);
+        else delta-=(tx.amount||0);
+      }
+    }
+  });
+  return initBal+delta;
+}
+// Migrate accounts/assets to use initialBalance if not done yet
+function _migrateBalances(){
+  let changed=false;
+  (S.accounts||[]).forEach(a=>{
+    if(a.initialBalance===undefined){
+      a.initialBalance=a.balance??0;
+      a.balanceSince=today();
+      changed=true;
+    }
+  });
+  (S.assets||[]).forEach(a=>{
+    if(a.initialAmount===undefined){
+      a.initialAmount=a.amount??0;
+      a.balanceSince=today();
+      changed=true;
+    }
+  });
+  if(changed){
+    // Persist migration silently
+    (S.accounts||[]).forEach(a=>save('accounts',a));
+    (S.assets||[]).forEach(a=>save('assets',a));
+  }
+}
+
 // ===== MAIN DB =====
 async function initDB(){
   const loadEl=document.getElementById('db-loading');
@@ -1495,6 +1562,7 @@ async function initDB(){
     _idb=await openIDB();
     // Load from IndexedDB instantly (local cache)
     await fromIDB();
+    _migrateBalances();
     // Then sync from Supabase in background
     _syncFromSupabase();
   }catch(e){
@@ -1566,6 +1634,7 @@ async function _syncFromSupabase(){
       S[col]=results[i];
       changed=true;
     });
+    _migrateBalances();
     // Plan
     try{
       const planRows=await sbGetAll('__plan__');
@@ -2087,10 +2156,15 @@ async function saveAccount(){
     }
   }
   const existing=editId?S.accounts.find(x=>x.id===editId):null;
-  const item=existing?{...existing,name,balance:bal,type,currency,primary}:{name,balance:bal,type,currency,primary};
+  // For new accounts: set initialBalance = bal, balanceSince = today, balance = bal (legacy compat)
+  // For existing: balance is computed from transactions; changing bal here creates a correction tx
+  const item=existing
+    ?{...existing,name,type,currency,primary} // don't update balance — it's computed
+    :{name,balance:bal,initialBalance:bal,balanceSince:today(),type,currency,primary};
   // If balance changed on existing account, offer to create a correction transaction
-  if(existing&&Math.abs(bal-existing.balance)>0.001){
-    const diff=bal-existing.balance;
+  const existingBal=existing?calcBalance(existing.id):0;
+  if(existing&&Math.abs(bal-existingBal)>0.001){
+    const diff=bal-existingBal;
     const diffFmt=(diff>0?'+':'')+fmt(diff,currency);
     const opts=['❓ Потеряно / Неизвестно','🏦 Комиссия банка','🔧 Корректировка','Не создавать операцию'];
     const choice=await _askChoice(
@@ -2159,7 +2233,7 @@ async function collectInterest(id){
   if(total<=0)return alert('Начисленных процентов нет');
   const rounded=Math.round(total*100)/100;
   if(!await ask(`Добавить ${fmt(rounded,a.currency||'RUB')} начисленных процентов на счёт?`))return;
-  a.balance+=rounded;
+  // balance computed from transactions — just reset accrued
   a.accruedInterest=0;
   a.lastAccrualDate=new Date().toISOString().slice(0,10);
   await save('accounts',a);
@@ -2279,8 +2353,8 @@ function renderAccounts(){
   const el=document.getElementById('accounts-list');
   if(!S.accounts.length){el.innerHTML='<div class="empty"><div class="empty-icon">🏦</div><p>Добавьте счета</p></div>';return;}
   const ico={Наличные:'💵','Дебетовая карта':'💳','Накопительный счёт':'📈','Кредитная карта':'💳'};
-  const totalRUB=S.accounts.filter(a=>(a.currency||'RUB')==='RUB').reduce((s,a)=>s+a.balance,0);
-  const totalUZS=S.accounts.filter(a=>a.currency==='UZS').reduce((s,a)=>s+a.balance,0);
+  const totalRUB=S.accounts.filter(a=>(a.currency||'RUB')==='RUB').reduce((s,a)=>s+calcBalance(a.id),0);
+  const totalUZS=S.accounts.filter(a=>a.currency==='UZS').reduce((s,a)=>s+calcBalance(a.id),0);
   document.getElementById('acc-total-rub').textContent=fmt(totalRUB,'RUB');
   document.getElementById('acc-total-uzs').textContent=fmt(totalUZS,'UZS');
   // Sort accounts
@@ -2292,7 +2366,7 @@ function renderAccounts(){
       return (ai<0?99:ai)-(bi<0?99:bi)||(a.name||'').localeCompare(b.name||'');
     });
   } else if(_accSort==='balance'){
-    accs.sort((a,b)=>toRUB(b.balance,b.currency||'RUB')-toRUB(a.balance,a.currency||'RUB'));
+    accs.sort((a,b)=>toRUB(calcBalance(b.id),b.currency||'RUB')-toRUB(calcBalance(a.id),a.currency||'RUB'));
   } else if(_accSort==='manual'&&S.accOrder?.length){
     accs.sort((a,b)=>{const ai=S.accOrder.indexOf(a.id),bi=S.accOrder.indexOf(b.id);return (ai<0?999:ai)-(bi<0?999:bi);});
   }
@@ -2312,7 +2386,7 @@ function renderAccounts(){
         <div class="isub">${a.type}${a.interestEnabled?' · '+a.interestRate+'% год':''}</div>
         ${intLine}
       </div>
-      <div class="iamt c-blue">${fmt(a.balance,cur)}</div>
+      <div class="iamt c-blue">${fmt(calcBalance(a.id),cur)}</div>
       <div class="ibtns" onclick="event.stopPropagation()">
         ${a.primary
           ?`<button class="ibtn" onclick="setAccPrimary(null)" title="Снять основной" style="color:#f5c518;font-size:17px;line-height:1">★</button>`
@@ -2570,7 +2644,7 @@ async function saveCrPay(){
     const closedRec={...c,closedAt:date,totalPaid:(c.totalPaid||0)+amt,earlyType:curCpayType==='early'?(document.getElementById('cpay-early-type')?.value||''):'',savedMonths:0,savedInterest:0};
     try{await db.collection('closedCredits').doc(c.id).set(closedRec);}catch(e){}
     await save('transactions',{name:`Платёж: ${c.name}`,amount:amt,date,cat:'credit',type:'expense',accountId:accId,currency:c.currency||'RUB',debtId:id});
-    if(acc)await save('accounts',{...acc,balance:acc.balance-amt});
+    // balance computed from transactions — no manual update needed
     closeM('modal-cr-pay');renderCredits();renderDashboard();renderBudget();renderAccounts();return;
   }
   // Helper: recalculate c.end (YYYY-MM) from new months count relative to today
@@ -2600,7 +2674,7 @@ async function saveCrPay(){
   // Сохраняем историю платежа с разбивкой ОД/проценты
   const payRecord={creditId:id,creditName:c.name,date,total:amt,principal:Math.round(bodyPaid*100)/100,interest:Math.round(Math.min(interest,amt)*100)/100,balanceBefore:c.balance,balanceAfter:Math.round(newBal*100)/100,currency:c.currency||'RUB'};
   try{await db.collection('credit_payments').doc(`${id}_${date}_${Date.now()}`).set(payRecord);}catch(e){}
-  if(acc)await save('accounts',{...acc,balance:acc.balance-amt});
+  // balance computed from transactions — no manual update needed
   closeM('modal-cr-pay');
   renderCredits();renderDashboard();renderBudget();renderAccounts();
 }
@@ -2818,8 +2892,8 @@ function calcDepositAccrued(dep, asOf){
       else dayWithdrawals[mv.dateKey]=(dayWithdrawals[mv.dateKey]||0)+mv.delta; // delta отрицательная
     });
 
-    // Восстанавливаем баланс на начало trackFrom: откатываем все движения от dep.amount
-    let bal=dep.amount||0;
+    // Восстанавливаем баланс на начало trackFrom: откатываем все движения от текущего баланса
+    let bal=calcBalance('asset:'+dep.id);
     moves.forEach(mv=>{ bal-=mv.delta; });
     // bal = баланс в начале дня trackFrom (до любых движений в этот день)
 
@@ -2941,7 +3015,8 @@ async function saveAsset(){
   const type=document.getElementById('ast-type').value;
   if(!name)return alert('Введите название');
   const existingId=document.getElementById('ast-id').value;
-  const item=existingId?{...S.assets.find(x=>x.id===existingId),name,assetType:type}:{name,assetType:type};
+  const existingAsset=existingId?S.assets.find(x=>x.id===existingId):null;
+  const item=existingAsset?{...existingAsset,name,assetType:type}:{name,assetType:type};
   if(type==='deposit'||type==='savings'){
     item.amount=+document.getElementById('ast-dep-amount').value;
     item.currency=document.getElementById('ast-dep-currency')?.value||'RUB';
@@ -2964,6 +3039,8 @@ async function saveAsset(){
       const res=calcDepositIncome(totalBody,item.rate,item.start,item.end,item.subtype,item.balRef);
       if(res){item.calcIncome=res.totalIncome;item.calcMonthly=res.monthlyAvg;item.calcFinal=res.finalAmount;}
     }
+    // Set initialAmount for new assets; for existing — keep old initialAmount
+    if(!existingAsset){item.initialAmount=item.amount;item.balanceSince=today();}
     if(!item.amount)return alert('Введите сумму');
   }else{
     const qty=+document.getElementById('ast-inv-qty').value;
@@ -3009,7 +3086,7 @@ function renderAssets(){
     if(a.assetType==='deposit'||a.assetType==='savings'){
       const cur=a.currency||'RUB';
       const topupsTotal=(a.topups||[]).reduce((s,t)=>s+(t.amount||0),0);
-      const totalBody=a.amount+topupsTotal;
+      const totalBody=calcBalance('asset:'+a.id);
       const accrued=calcDepositAccrued(a,today());
       const res=calcDepositIncome(totalBody,a.rate,a.start,a.end,a.subtype||'fixed',a.balRef||0);
       const mi=res?res.monthlyAvg:(a.rate?(totalBody*a.rate/100/12):0);
@@ -3017,7 +3094,7 @@ function renderAssets(){
       const subtypeL={fixed:'в конце срока',monthly_compound:'капит./мес',monthly_simple:'выплаты/мес',daily_compound:'капит./день',balance_min:'мин.остаток',balance_avg:'сред.остаток'};
       const topupsLine=a.topups?.length?`<div style="font-size:11px;color:var(--text2);margin-top:1px">Пополнений: ${a.topups.length} · Тело: <b>${fmt(totalBody,cur)}</b></div>`:'';
       const isSavingsCard=(a.assetType==='savings'||a.subtype==='balance_min');
-      const dailyAccrual=isSavingsCard?Math.round((a.balRef||a.amount||0)*(a.rate||0)/100/365):0;
+      const dailyAccrual=isSavingsCard?Math.round((a.balRef||totalBody||0)*(a.rate||0)/100/365):0;
       const _trackFrom=a.trackFrom||a.createdAt||a.start||'';
       const _daysAccrued=_trackFrom?Math.max(0,Math.round((new Date(today())-new Date(_trackFrom))/86400000)):0;
       const _depStart=(!isSavingsCard&&a.start)?a.start:'';
@@ -3079,9 +3156,8 @@ function renderAssetsTotals(){
   const deposits=S.assets.filter(a=>a.assetType==='deposit'||a.assetType==='savings');
   const investments=S.assets.filter(a=>a.assetType&&a.assetType.startsWith('invest'));
   const depRUB=deposits.reduce((s,a)=>{
-    const topupsTotal=(a.topups||[]).reduce((x,t)=>x+(t.amount||0),0);
     const accrued=calcDepositAccrued(a,today());
-    return s+toRUB((a.amount||0)+topupsTotal+accrued,a.currency||'RUB');
+    return s+toRUB(calcBalance('asset:'+a.id)+accrued,a.currency||'RUB');
   },0);
   const invRUB=investments.reduce((s,a)=>s+toRUB(a.curTotal||0,a.currency||'RUB'),0);
   const total=depRUB+invRUB;
@@ -3090,7 +3166,7 @@ function renderAssetsTotals(){
     const pct=total>0?Math.round(groupTotal/total*100):0;
     const itemRows=items.map(a=>{
       const cur=a.currency||'RUB';
-      const native=isInv?(a.curTotal||0):(a.amount||0);
+      const native=isInv?(a.curTotal||0):calcBalance('asset:'+a.id);
       const rub=toRUB(native,cur);
       const diff=cur!=='RUB'?` <span style="color:var(--text3);font-size:11px">= ${fmt(rub,'RUB')}</span>`:'';
       return`<div style="display:flex;justify-content:space-between;padding:4px 0 4px 24px;font-size:12px;color:var(--text2)">
@@ -3393,8 +3469,8 @@ function checkTxBalance(){
   const amt=+document.getElementById('tx-amt').value;
   const warn=document.getElementById('tx-acc-warn');
   let bal=null,name='',cur='RUB';
-  if(accId.startsWith('asset:')){const a=S.assets.find(x=>x.id===accId.slice(6));if(a){bal=a.amount;name=a.name;cur=a.currency||'RUB';}}
-  else{const a=S.accounts.find(x=>x.id===accId);if(a){bal=a.balance;name=a.name;cur=a.currency||'RUB';}}
+  if(accId.startsWith('asset:')){const a=S.assets.find(x=>x.id===accId.slice(6));if(a){bal=calcBalance(accId);name=a.name;cur=a.currency||'RUB';}}
+  else{const a=S.accounts.find(x=>x.id===accId);if(a){bal=calcBalance(accId);name=a.name;cur=a.currency||'RUB';}}
   if(bal!==null&&amt>0&&bal<amt){
     warn.textContent=`⚠️ На счёте «${name}» только ${fmt(bal,cur)}, не хватает ${fmt(amt-bal,cur)}`;
     warn.style.display='';
@@ -3411,29 +3487,13 @@ async function saveTx(){
   const currency=document.getElementById('tx-currency').value||'UZS';
   if(!name||!amt||!date)return alert('Заполните все поля');
 
-  // Если редактирование — откатываем старый баланс
-  if(editId){
-    const old=S.transactions.find(x=>x.id===editId);
-    if(old&&old.accountId){
-      const oldDelta=old.type==='income'?-old.amount:old.amount; // обратный знак
-      if(old.accountId.startsWith('asset:')){
-        const ast=S.assets.find(x=>x.id===old.accountId.slice(6));
-        if(ast)await save('assets',{...ast,amount:Math.max(0,ast.amount+oldDelta)});
-      }else{
-        const acc=S.accounts.find(x=>x.id===old.accountId);
-        if(acc)await save('accounts',{...acc,balance:acc.balance+oldDelta});
-      }
-    }
-  }
+  // Balance is now computed from transactions — no manual rollback needed
 
   if(dir==='expense'){
-    if(accId.startsWith('asset:')){
-      const ast=S.assets.find(x=>x.id===accId.slice(6));
-      if(ast&&ast.amount-amt<0){if(!await askYes(`На счёте ${fmt(ast.amount,ast.currency||'RUB')}, расход уведёт в минус. Продолжить?`))return;}
-    }else{
-      const acc=S.accounts.find(x=>x.id===accId);
-      if(acc&&acc.balance-amt<0){if(!await askYes(`На счёте ${fmt(acc.balance,acc.currency||'RUB')}, расход ${fmt(amt,currency)} уведёт баланс в минус. Продолжить?`))return;}
-    }
+    const curBal=calcBalance(accId);
+    const accObj=accId.startsWith('asset:')?S.assets.find(x=>x.id===accId.slice(6)):S.accounts.find(x=>x.id===accId);
+    const accCur=accObj?.currency||currency;
+    if(curBal-amt<0){if(!await askYes(`На счёте ${fmt(curBal,accCur)}, расход ${fmt(amt,currency)} уведёт баланс в минус. Продолжить?`))return;}
   }
   const item={name,amount:amt,date,cat,type:dir,accountId:accId,currency};
   if(editId){
@@ -3460,15 +3520,6 @@ async function saveTx(){
     }
   }else{item.fxSnapshot={UZS_RUB:FX.UZS_RUB,USD_RUB:FX.USD_RUB,EUR_RUB:FX.EUR_RUB,BTC_RUB:FX.BTC_RUB,RUB_UZS:FX.RUB_UZS};}
   await save('transactions',item);
-  // Применяем новый баланс
-  if(accId.startsWith('asset:')){
-    const astId=accId.slice(6);
-    const ast=S.assets.find(x=>x.id===astId);
-    if(ast){const delta=dir==='income'?amt:-amt;await save('assets',{...ast,amount:ast.amount+delta});renderAssets();}
-  }else{
-    const acc=S.accounts.find(x=>x.id===accId);
-    if(acc){const delta=dir==='income'?amt:-amt;await save('accounts',{...acc,balance:acc.balance+delta});}
-  }
   closeM('modal-tx');
   renderDashboard();renderBudget();renderAccounts();
   // Обновить drawer если открыт
@@ -3477,33 +3528,8 @@ async function saveTx(){
 
 // ===== TRANSFER =====
 
-// Откатить перевод: вернуть деньги на from, снять с to
-async function _rollbackTransfer(tx){
-  const fromId=tx.accountId; // реальный id (без asset:)
-  const toId=tx.toAccountId; // может быть 'asset:xxx'
-  const fromAmt=tx.amount||0;
-  const toAmt=tx.toAmount!=null?tx.toAmount:fromAmt;
-
-  // Возвращаем на источник
-  const fromIsAsset=false; // accountId всегда реальный id без префикса
-  const fromAcc=S.accounts.find(x=>x.id===fromId);
-  const fromAst=S.assets.find(x=>x.id===fromId);
-  if(fromAcc)await save('accounts',{...fromAcc,balance:(fromAcc.balance||0)+fromAmt});
-  else if(fromAst)await save('assets',{...fromAst,amount:(fromAst.amount||0)+fromAmt});
-
-  // Снимаем с получателя
-  if(toId){
-    const toIsAsset=toId.startsWith('asset:');
-    const toRealId=toIsAsset?toId.replace('asset:',''):toId;
-    if(toIsAsset){
-      const toAst=S.assets.find(x=>x.id===toRealId);
-      if(toAst)await save('assets',{...toAst,amount:Math.max(0,(toAst.amount||0)-toAmt)});
-    }else{
-      const toAcc=S.accounts.find(x=>x.id===toRealId);
-      if(toAcc)await save('accounts',{...toAcc,balance:(toAcc.balance||0)-toAmt});
-    }
-  }
-}
+// _rollbackTransfer is no longer needed — balance computed from transactions
+async function _rollbackTransfer(tx){ /* no-op */ }
 
 // Открыть модалку редактирования перевода
 function editTransfer(id){
@@ -3570,8 +3596,6 @@ async function saveTransfer(){
     const cat=document.getElementById('tr-tx-cat').value;
     const name=document.getElementById('tr-tx-name').value.trim()||(_trType==='income'?'Доход':'Расход');
     const acc=S.accounts.find(x=>x.id===accId);
-    const signed=_trType==='income'?amt:-amt;
-    if(acc)await save('accounts',{...acc,balance:acc.balance+signed});
     await save('transactions',{name,amount:amt,date,cat,type:_trType,accountId:accId,currency,fxSnapshot:{UZS_RUB:FX.UZS_RUB,USD_RUB:FX.USD_RUB,EUR_RUB:FX.EUR_RUB,BTC_RUB:FX.BTC_RUB,RUB_UZS:FX.RUB_UZS}});
     closeM('modal-transfer');
     renderDashboard();renderAccounts();renderBudget();
@@ -3589,14 +3613,8 @@ async function saveTransfer(){
     const to=toIsAsset?(S.assets||[]).find(x=>x.id===toRealId):S.accounts.find(x=>x.id===toRealId);
     if(!from){warn.textContent='⚠️ Счёт-источник не найден';warn.style.display='';return;}
     if(!to){warn.textContent='⚠️ Счёт-получатель не найден';warn.style.display='';return;}
-    const fromBal=fromIsAsset?(from.amount||0):(from.balance||0);
+    const fromBal=calcBalance(fromId);
     if(fromBal<amt){if(!await askYes(`Баланс «${from.name}» ${fmt(fromBal,currency)} < ${fmt(amt,currency)}. Продолжить?`))return;}
-    // Списываем с источника
-    if(fromIsAsset){
-      await save('assets',{...from,amount:Math.max(0,(from.amount||0)-amt)});
-    } else {
-      await save('accounts',{...from,balance:(from.balance||0)-amt});
-    }
     // Определяем валюты счетов для обмена
     const fromCur2=from?.currency||'RUB';
     const toCur2=to?.currency||'RUB';
@@ -3613,14 +3631,7 @@ async function saveTransfer(){
         toAmt2=Math.round(toAmt2);
       }
     }
-    // Зачисляем получателю
-    if(to){
-      if(toIsAsset){
-        await save('assets',{...to,amount:(to.amount||0)+toAmt2});
-      } else {
-        await save('accounts',{...to,balance:(to.balance||0)+toAmt2});
-      }
-    }
+    // No manual balance update — calcBalance() will reflect the new transaction
     const txName=isExchange
       ?`Обмен: ${from?.name||''} ${fmt(amt,fromCur2)} → ${to?.name||''} ${fmt(toAmt2,toCur2)}`
       :`Перевод: ${from?.name||''}→${to?.name||fromId}`;
@@ -3652,9 +3663,9 @@ async function saveTransfer(){
     const debtCur=(_debtCr?.currency||_debtCc?.currency||currency||'RUB');
     // Convert payment amount to account currency if needed
     const amtInAccCur=(accCur===debtCur)?amt:Math.round(toRUB(amt,debtCur)/toRUB(1,accCur)*100)/100;
-    if(acc&&acc.balance<amtInAccCur){if(!await askYes(`Баланс «${acc.name}» ${fmt(acc.balance,accCur)} < ${fmt(amtInAccCur,accCur)}. Продолжить?`))return;}
-    // Deduct from account (in account's currency)
-    if(acc)await save('accounts',{...acc,balance:acc.balance-amtInAccCur});
+    const accBal=acc?calcBalance(acc.id):0;
+    if(acc&&accBal<amtInAccCur){if(!await askYes(`Баланс «${acc.name}» ${fmt(accBal,accCur)} < ${fmt(amtInAccCur,accCur)}. Продолжить?`))return;}
+    // Balance computed from transactions — no manual deduction needed
     // Reduce debt (debt amount is always in debt's own currency = amt)
     const [dtype,did]=targetVal.split(':');
     if(dtype==='credit'){
@@ -3732,12 +3743,12 @@ async function parseQuick(){
   const qiAcc=S.accounts.find(a=>a.id===qiAccId);
   const accByCur=S.accounts.find(a=>(a.currency||'RUB')===currency);
   const primary=qiAcc||(S.accounts.find(a=>a.primary&&(a.currency||'RUB')===currency))||accByCur||getPrimary();
-  if(dir==='expense'&&primary&&primary.balance<amt){
-    if(!await askYes(`На счёте «${primary.name}» ${fmt(primary.balance,primary.currency||'RUB')}, расход ${fmt(amt,currency)}. Продолжить?`))return;
+  const primaryBal=primary?calcBalance(primary.id):0;
+  if(dir==='expense'&&primary&&primaryBal<amt){
+    if(!await askYes(`На счёте «${primary.name}» ${fmt(primaryBal,primary.currency||'RUB')}, расход ${fmt(amt,currency)}. Продолжить?`))return;
   }
   const item={name:name||raw,amount:amt,date:today(),cat,type:dir,accountId:primary?.id||'',currency};
   await save('transactions',item);
-  if(primary)await save('accounts',{...primary,balance:primary.balance+(dir==='income'?amt:-amt)});
   document.getElementById('qi').value='';
   renderDashboard();renderBudget();renderAccounts();
 }
@@ -5412,17 +5423,7 @@ function resetTxFilters(){
 }
 async function delTx(id){
   if(!await ask('Удалить операцию?'))return;
-  const tx=S.transactions.find(x=>x.id===id);
-  if(tx&&tx.accountId&&tx.type!=='transfer'){
-    if(tx.accountId.startsWith('asset:')){
-      const astId=tx.accountId.slice(6);
-      const ast=S.assets.find(x=>x.id===astId);
-      if(ast){const delta=tx.type==='income'?-tx.amount:tx.amount;await save('assets',{...ast,amount:ast.amount+delta});renderAssets();}
-    }else{
-      const acc=S.accounts.find(x=>x.id===tx.accountId);
-      if(acc){const delta=tx.type==='income'?-tx.amount:tx.amount;await save('accounts',{...acc,balance:acc.balance+delta});}
-    }
-  }
+  // Balance is computed from transactions — just delete, no manual rollback
   await del('transactions',id);
   renderBudget();renderDashboard();renderAccounts();
   if(_ddCtx){_fillDrawerHeader();renderDetailTxs();}
@@ -5629,10 +5630,7 @@ async function saveQuickPay(){
   const name=document.getElementById('qpay-title').textContent.replace('Оплатить: ','');
   // Списание со счёта
   const acc=accId.startsWith('asset:')?S.assets.find(x=>x.id===accId.slice(6)):S.accounts.find(x=>x.id===accId);
-  if(acc){
-    if(accId.startsWith('asset:')){await save('assets',{...acc,amount:Math.max(0,acc.amount-amt)});renderAssets();}
-    else{await save('accounts',{...acc,balance:acc.balance-amt});}
-  }
+  // Balance computed from transactions — no manual deduction needed
   // Запись операции
   await save('transactions',{name,amount:amt,date,cat,type:'expense',accountId:accId,currency:cur,debtId:id||undefined,
     fxSnapshot:{UZS_RUB:FX.UZS_RUB,USD_RUB:FX.USD_RUB,EUR_RUB:FX.EUR_RUB,BTC_RUB:FX.BTC_RUB,RUB_UZS:FX.RUB_UZS}});
@@ -6064,10 +6062,10 @@ function renderReconcile(){
         </div>
         <div style="text-align:right;min-width:90px">
           <div style="font-size:12px;color:var(--text2)">Сейчас</div>
-          <div style="font-size:13px;font-weight:600;color:var(--blue)">${fmt(a.balance,cur)}</div>
+          <div style="font-size:13px;font-weight:600;color:var(--blue)">${fmt(calcBalance(a.id),cur)}</div>
         </div>
         <div style="min-width:120px">
-          <input class="fi recon-input" data-id="${a.id}" data-type="account" data-cur="${cur}" data-current="${a.balance}"
+          <input class="fi recon-input" data-id="${a.id}" data-type="account" data-cur="${cur}" data-current="${calcBalance(a.id)}"
             placeholder="Реальный остаток" style="font-size:13px;text-align:right"
             oninput="onReconInput(this)">
         </div>
@@ -6082,7 +6080,7 @@ function renderReconcile(){
     sections.push(`<div class="card-title" style="margin:14px 0 8px">💰 Депозиты и накопит. счета</div>`);
     sections.push(depAssets.map(a=>{
       const cur=a.currency||'RUB';
-      const totalBody=a.amount+((a.topups||[]).reduce((s,t)=>s+(t.amount||0),0));
+      const totalBody=calcBalance('asset:'+a.id);
       return`<div style="display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--border)">
         <div style="flex:1;min-width:0">
           <div style="font-size:13px;font-weight:500">${a.name}</div>
@@ -6628,12 +6626,11 @@ function renderDashboard(){
   renderDebtWidget();
   // Assets totals
   const depRUB=S.assets.filter(a=>a.assetType==='deposit'||a.assetType==='savings').reduce((s,a)=>{
-    const topupsTotal=(a.topups||[]).reduce((x,t)=>x+(t.amount||0),0);
     const accrued=calcDepositAccrued(a,today());
-    return s+toRUB((a.amount||0)+topupsTotal+accrued,a.currency||'RUB');
+    return s+toRUB(calcBalance('asset:'+a.id)+accrued,a.currency||'RUB');
   },0);
   const invRUB=S.assets.filter(a=>a.assetType&&a.assetType.startsWith('invest')).reduce((s,a)=>s+toRUB(a.curTotal||0,a.currency||'RUB'),0);
-  const accsRUB=S.accounts.reduce((s,a)=>s+toRUB(a.balance,a.currency||'RUB'),0);
+  const accsRUB=S.accounts.reduce((s,a)=>s+toRUB(calcBalance(a.id),a.currency||'RUB'),0);
   const totalAssets=depRUB+invRUB+accsRUB;
   const crRUB=S.credits.reduce((s,c)=>s+toRUB(c.balance||0,c.currency||'RUB'),0);
   const lnRUB=S.loans.reduce((s,l)=>s+toRUB(l.amount||0,l.currency||'UZS'),0);
@@ -6647,11 +6644,11 @@ function renderDashboard(){
   const liquidTypes=['Наличные','Дебетовая карта'];
   const liquidAccs=S.accounts.filter(a=>liquidTypes.includes(a.type));
   const liquidSavs=(S.assets||[]).filter(a=>a.assetType==='savings');
-  const liquidAccRUB=liquidAccs.reduce((s,a)=>s+toRUB(a.balance||0,a.currency||'RUB'),0);
-  const liquidSavRUB=liquidSavs.reduce((s,a)=>s+toRUB(a.amount||0,a.currency||'RUB'),0);
+  const liquidAccRUB=liquidAccs.reduce((s,a)=>s+toRUB(calcBalance(a.id),a.currency||'RUB'),0);
+  const liquidSavRUB=liquidSavs.reduce((s,a)=>s+toRUB(calcBalance('asset:'+a.id),a.currency||'RUB'),0);
   // UZS portion separately
-  const liquidAccUZS=liquidAccs.filter(a=>(a.currency||'RUB')==='UZS').reduce((s,a)=>s+(a.balance||0),0);
-  const liquidSavUZS=liquidSavs.filter(a=>(a.currency||'RUB')==='UZS').reduce((s,a)=>s+(a.amount||0),0);
+  const liquidAccUZS=liquidAccs.filter(a=>(a.currency||'RUB')==='UZS').reduce((s,a)=>s+calcBalance(a.id),0);
+  const liquidSavUZS=liquidSavs.filter(a=>(a.currency||'RUB')==='UZS').reduce((s,a)=>s+calcBalance('asset:'+a.id),0);
   const liquidUZS=liquidAccUZS+liquidSavUZS;
   const liqEl=document.getElementById('d-liquid');
   liqEl.textContent=fmt(liquidAccRUB+liquidSavRUB,'RUB');
@@ -7511,7 +7508,7 @@ function _fillDrawerHeader(){
     iconEl.textContent=icoMap[a.type]||'🏦';
     nameEl.textContent=a.name;
     subEl.textContent=a.type+(a.interestEnabled?' · '+a.interestRate+'% год':'');
-    balEl.textContent=fmt(a.balance,cur);
+    balEl.textContent=fmt(calcBalance(a.id),cur);
     balEl.className=''; balEl.style.color='var(--blue)';
     balSubEl.textContent='Остаток на счёте';
     actEl.innerHTML=`
@@ -7527,8 +7524,7 @@ function _fillDrawerHeader(){
     iconEl.textContent=typeI[a.assetType]||'📈';
     nameEl.textContent=a.name;
     subEl.textContent=typeL[a.assetType]+(a.rate?' · '+a.rate+'% год':'');
-    const topups=(a.topups||[]).reduce((s,t)=>s+(t.amount||0),0);
-    const total=a.amount+topups;
+    const total=calcBalance('asset:'+a.id);
     balEl.textContent=fmt(total,cur);
     balEl.style.color='var(--blue)';
     balSubEl.textContent='Текущая сумма';
