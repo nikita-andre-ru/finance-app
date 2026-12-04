@@ -2398,6 +2398,29 @@ function renderAccounts(){
     </div>`;
   }).join('');
   if(isManual)_initDnd(el,'accounts');
+  // TEMP FIX: show button if TBC visa has no initialBalance set
+  const _tbcAcc=S.accounts.find(a=>a.name==='TBC visa');
+  const _fixDiv=document.getElementById('tbc-fix-btn');
+  if(_fixDiv)_fixDiv.remove();
+  if(_tbcAcc&&_tbcAcc.initialBalance===undefined){
+    const _btn=document.createElement('div');
+    _btn.id='tbc-fix-btn';
+    _btn.style.cssText='margin:12px 0;padding:12px;background:var(--red-bg);border:1px solid var(--red-border);border-radius:var(--r);display:flex;align-items:center;justify-content:space-between;gap:10px';
+    _btn.innerHTML=`<div style="font-size:13px;color:var(--red)">⚠️ TBC visa: баланс не синхронизирован (нет initialBalance)</div>
+      <button class="btn btn-red" style="white-space:nowrap;font-size:12px;padding:6px 12px" onclick="fixTbcVisaBalance()">Исправить → 36 015 сум</button>`;
+    el.appendChild(_btn);
+  }
+}
+
+async function fixTbcVisaBalance(){
+  const acc=S.accounts.find(a=>a.name==='TBC visa');
+  if(!acc){alert('Счёт TBC visa не найден');return;}
+  acc.initialBalance=36015;
+  acc.balanceSince='2026-12-04';
+  await save('accounts',acc);
+  renderAccounts();
+  renderDashboard();
+  alert('✅ Готово! Баланс TBC visa теперь 36 015 сум');
 }
 
 // ===== RATE CALCULATION (Excel RATE function equivalent) =====
