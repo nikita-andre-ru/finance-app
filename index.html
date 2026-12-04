@@ -1538,7 +1538,27 @@ function _migrateBalances(){
   const hasAssets=(S.assets||[]).length>0;
   if(!hasAccounts&&!hasAssets)return; // nothing loaded yet — skip
 
+  // Helper: next day string
+  function _nextDay(dateStr){const d=new Date(dateStr+'T00:00:00');d.setDate(d.getDate()+1);return d.toISOString().slice(0,10);}
+
   let changed=false;
+
+  // Fix: if balanceSince == today and there are transactions on that date,
+  // those transactions are already baked into initialBalance — shift balanceSince to tomorrow
+  const _todayStr=today();
+  (S.accounts||[]).forEach(a=>{
+    if(a.initialBalance!==undefined&&a.balanceSince===_todayStr){
+      const hasTxToday=(S.transactions||[]).some(t=>t.date===_todayStr&&(t.accountId===a.id||t.toAccountId===a.id||t.toAccountId===('asset:'+a.id)));
+      if(hasTxToday){a.balanceSince=_nextDay(_todayStr);changed=true;}
+    }
+  });
+  (S.assets||[]).forEach(a=>{
+    if(a.initialAmount!==undefined&&a.balanceSince===_todayStr){
+      const hasTxToday=(S.transactions||[]).some(t=>t.date===_todayStr&&(t.accountId===('asset:'+a.id)||t.toAccountId===('asset:'+a.id)||t.accountId===a.id||t.toAccountId===a.id));
+      if(hasTxToday){a.balanceSince=_nextDay(_todayStr);changed=true;}
+    }
+  });
+
   (S.accounts||[]).forEach(a=>{
     if(a.initialBalance===undefined){
       // Don't migrate account with zero balance if it has no transactions —
@@ -1546,7 +1566,10 @@ function _migrateBalances(){
       const hasTx=(S.transactions||[]).some(t=>t.accountId===a.id||t.toAccountId===a.id);
       if((a.balance??0)===0&&!hasTx)return; // skip — probably empty/unloaded
       a.initialBalance=a.balance??0;
-      a.balanceSince=today();
+      // balanceSince = tomorrow so today's existing transactions are NOT counted again
+      // (they're already baked into initialBalance via current a.balance)
+      const _tom=new Date();_tom.setDate(_tom.getDate()+1);
+      a.balanceSince=_tom.toISOString().slice(0,10);
       changed=true;
     }
   });
@@ -1555,7 +1578,9 @@ function _migrateBalances(){
       // Don't migrate asset with zero amount — likely data not loaded yet
       if((a.amount??0)===0)return; // skip — probably empty/unloaded
       a.initialAmount=a.amount??0;
-      a.balanceSince=today();
+      // balanceSince = tomorrow so today's existing transactions are NOT counted again
+      const _tom=new Date();_tom.setDate(_tom.getDate()+1);
+      a.balanceSince=_tom.toISOString().slice(0,10);
       changed=true;
     }
   });
