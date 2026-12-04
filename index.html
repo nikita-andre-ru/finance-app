@@ -1538,49 +1538,54 @@ function _migrateBalances(){
   const hasAssets=(S.assets||[]).length>0;
   if(!hasAccounts&&!hasAssets)return; // nothing loaded yet — skip
 
-  // Helper: next day string
-  function _nextDay(dateStr){const d=new Date(dateStr+'T00:00:00');d.setDate(d.getDate()+1);return d.toISOString().slice(0,10);}
-
   let changed=false;
 
-  // Fix: if balanceSince == today and there are transactions on that date,
-  // those transactions are already baked into initialBalance — shift balanceSince to tomorrow
   const _todayStr=today();
-  (S.accounts||[]).forEach(a=>{
-    if(a.initialBalance!==undefined&&a.balanceSince===_todayStr){
-      const hasTxToday=(S.transactions||[]).some(t=>t.date===_todayStr&&(t.accountId===a.id||t.toAccountId===a.id||t.toAccountId===('asset:'+a.id)));
-      if(hasTxToday){a.balanceSince=_nextDay(_todayStr);changed=true;}
-    }
-  });
-  (S.assets||[]).forEach(a=>{
-    if(a.initialAmount!==undefined&&a.balanceSince===_todayStr){
-      const hasTxToday=(S.transactions||[]).some(t=>t.date===_todayStr&&(t.accountId===('asset:'+a.id)||t.toAccountId===('asset:'+a.id)||t.accountId===a.id||t.toAccountId===a.id));
-      if(hasTxToday){a.balanceSince=_nextDay(_todayStr);changed=true;}
-    }
-  });
+
+
+  // Helper: compute balance BEFORE today's transactions (to use as initialBalance)
+  // So that calcBalance(initialBalance + today's txs) = correct current balance
+  function _balanceBeforeToday(currentBal, id, isAsset){
+    let todayDelta=0;
+    (S.transactions||[]).forEach(tx=>{
+      if(tx.date!==_todayStr)return;
+      if(tx.type==='transfer'){
+        const fId=tx.accountId||'';
+        const tId=tx.toAccountId||'';
+        const fReal=fId.startsWith('asset:')?fId.slice(6):fId;
+        const tReal=tId.startsWith('asset:')?tId.slice(6):tId;
+        const fIsAsset=fId.startsWith('asset:');
+        const tIsAsset=tId.startsWith('asset:');
+        if(fReal===id&&fIsAsset===isAsset)todayDelta-=(tx.amount||0);
+        if(tReal===id&&tIsAsset===isAsset)todayDelta+=(tx.toAmount??tx.amount??0);
+      } else {
+        const aId=tx.accountId||'';
+        const aReal=aId.startsWith('asset:')?aId.slice(6):aId;
+        const aIsAsset=aId.startsWith('asset:');
+        if(aReal===id&&aIsAsset===isAsset){
+          if(tx.type==='income')todayDelta+=(tx.amount||0);
+          else todayDelta-=(tx.amount||0);
+        }
+      }
+    });
+    // initialBalance = currentBalance - todayDelta (reverse today's transactions)
+    return currentBal - todayDelta;
+  }
 
   (S.accounts||[]).forEach(a=>{
     if(a.initialBalance===undefined){
-      // Don't migrate account with zero balance if it has no transactions —
-      // likely data not loaded yet
       const hasTx=(S.transactions||[]).some(t=>t.accountId===a.id||t.toAccountId===a.id);
       if((a.balance??0)===0&&!hasTx)return; // skip — probably empty/unloaded
-      a.initialBalance=a.balance??0;
-      // balanceSince = tomorrow so today's existing transactions are NOT counted again
-      // (they're already baked into initialBalance via current a.balance)
-      const _tom=new Date();_tom.setDate(_tom.getDate()+1);
-      a.balanceSince=_tom.toISOString().slice(0,10);
+      a.initialBalance=_balanceBeforeToday(a.balance??0, a.id, false);
+      a.balanceSince=_todayStr;
       changed=true;
     }
   });
   (S.assets||[]).forEach(a=>{
     if(a.initialAmount===undefined){
-      // Don't migrate asset with zero amount — likely data not loaded yet
       if((a.amount??0)===0)return; // skip — probably empty/unloaded
-      a.initialAmount=a.amount??0;
-      // balanceSince = tomorrow so today's existing transactions are NOT counted again
-      const _tom=new Date();_tom.setDate(_tom.getDate()+1);
-      a.balanceSince=_tom.toISOString().slice(0,10);
+      a.initialAmount=_balanceBeforeToday(a.amount??0, a.id, true);
+      a.balanceSince=_todayStr;
       changed=true;
     }
   });
@@ -3229,7 +3234,40 @@ function renderAssets(){
     }
   }).join('');
   if(isManualAst)_initDnd(el,'assets');
+  // TEMP FIX: накопительный счёт — initialAmount записан неверно (после транзакции, а не до)
+  const _fixAstDiv=document.getElementById('ast-fix-btn');
+  if(_fixAstDiv)_fixAstDiv.remove();
+  const _tbcNak=S.assets.find(a=>a.name==='ТВС накопительный 13%'||a.name.includes('накопительный'));
+  if(_tbcNak&&_tbcNak.initialAmount!==undefined&&Math.abs(calcBalance('asset:'+_tbcNak.id)-(_tbcNak.amount??0))>1000){
+    const _btn2=document.createElement('div');
+    _btn2.id='ast-fix-btn';
+    _btn2.style.cssText='margin:12px 0;padding:12px;background:var(--red-bg);border:1px solid var(--red-border);border-radius:var(--r);display:flex;align-items:center;justify-content:space-between;gap:10px';
+    _btn2.innerHTML=`<div style="font-size:13px;color:var(--red)">⚠️ ${_tbcNak.name}: initialAmount неверный (${_tbcNak.initialAmount} вместо ${_tbcNak.amount})</div>
+      <button class="btn btn-red" style="white-space:nowrap;font-size:12px;padding:6px 12px" onclick="fixSavingsInitAmount()">Исправить</button>`;
+    el.appendChild(_btn2);
+  }
   renderAssetsTotals();
+}
+
+async function fixSavingsInitAmount(){
+  const a=S.assets.find(a=>a.name==='ТВС накопительный 13%'||a.name.includes('накопительный'));
+  if(!a)return;
+  // Compute what initialAmount should be: current amount minus today's transactions
+  let todayDelta=0;
+  const _td=today();
+  (S.transactions||[]).forEach(tx=>{
+    if(tx.date!==_td)return;
+    if(tx.type==='transfer'){
+      if((tx.accountId||'')==='asset:'+a.id)todayDelta-=(tx.amount||0);
+      if((tx.toAccountId||'')==='asset:'+a.id)todayDelta+=(tx.toAmount??tx.amount??0);
+    }
+  });
+  const correctInitial=(a.amount??0)-todayDelta;
+  a.initialAmount=correctInitial;
+  a.balanceSince=_td;
+  await save('assets',a);
+  renderAssets();
+  alert(`✅ Исправлено: initialAmount=${correctInitial}`);
 }
 function renderAssetsTotals(){
   const card=document.getElementById('assets-total-card');
