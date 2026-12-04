@@ -626,8 +626,8 @@ body{background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSy
         <span id="set-sync-status" style="color:var(--green)">—</span>
       </div>
       <div style="display:flex;justify-content:space-between;align-items:center">
-        <span style="color:var(--text2)">Локальный кэш:</span>
-        <span style="color:var(--green)">IndexedDB</span>
+        <span style="color:var(--text2)">Версия:</span>
+        <span style="color:var(--text2)">2026-12-05</span>
       </div>
     </div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">
@@ -1139,87 +1139,48 @@ body{background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSy
 
 <script>
 // ===== STATE =====
-// ===== SUPABASE + INDEXEDDB CONFIG =====
+// ===== SUPABASE CONFIG (единственный источник данных) =====
 const SUPABASE_URL='https://eoumitbupghzhmhmknye.supabase.co';
 const SUPABASE_KEY='sb_publishable_yjOIydvRrk2PVQm92WmaLQ_FU1VR4Uy';
-let _idb=null; // IndexedDB connection
-let _syncQueue=[]; // pending Supabase writes
 let _isOnline=navigator.onLine;
 let _supabaseOk=false;
-window.addEventListener('online',()=>{_isOnline=true;_flushQueue();});
-window.addEventListener('beforeunload',()=>{
-  // Best-effort sync before page unload (Ctrl+R, close tab, etc.)
-  if(_isOnline&&_syncQueue.length>0){
-    const batch=[..._syncQueue];
-    batch.forEach(op=>{
-      try{
-        if(op.type==='set'){
-          // Use sendBeacon for guaranteed delivery even on page close
-          const url=_sbUrl+'/rest/v1/'+op.col;
-          const body=JSON.stringify({id:op.id,...op.data});
-          navigator.sendBeacon&&navigator.sendBeacon(url+'?on_conflict=id',new Blob([body],{type:'application/json'}));
-        }
-      }catch(e){}
-    });
-  }
-});
-window.addEventListener('offline',()=>{_isOnline=false;});
-
-// ===== INDEXEDDB =====
-function openIDB(){
-  return new Promise((res,rej)=>{
-    const req=indexedDB.open('finance_app',2);
-    req.onupgradeneeded=e=>{
-      const db=e.target.result;
-      if(!db.objectStoreNames.contains('docs'))db.createObjectStore('docs',{keyPath:'_pk'});
-      if(!db.objectStoreNames.contains('kv'))db.createObjectStore('kv',{keyPath:'key'});
-      if(!db.objectStoreNames.contains('syncq'))db.createObjectStore('syncq',{keyPath:'_qid',autoIncrement:true});
-    };
-    req.onsuccess=e=>res(e.target.result);
-    req.onerror=e=>rej(e.target.error);
-  });
-}
-function idbGet(store,key){
-  return new Promise((res,rej)=>{
-    const tx=_idb.transaction(store,'readonly');
-    const req=tx.objectStore(store).get(key);
-    req.onsuccess=()=>res(req.result);
-    req.onerror=e=>rej(e);
-  });
-}
-function idbGetAll(store){
-  return new Promise((res,rej)=>{
-    const tx=_idb.transaction(store,'readonly');
-    const req=tx.objectStore(store).getAll();
-    req.onsuccess=()=>res(req.result||[]);
-    req.onerror=e=>rej(e);
-  });
-}
-function idbPut(store,obj){
-  return new Promise((res,rej)=>{
-    const tx=_idb.transaction(store,'readwrite');
-    const req=tx.objectStore(store).put(obj);
-    req.onsuccess=()=>res();
-    req.onerror=e=>rej(e);
-  });
-}
-function idbDel(store,key){
-  return new Promise((res,rej)=>{
-    const tx=_idb.transaction(store,'readwrite');
-    const req=tx.objectStore(store).delete(key);
-    req.onsuccess=()=>res();
-    req.onerror=e=>rej(e);
-  });
-}
+// Заглушки для обратной совместимости (IDB убран)
+const _idb=null;
+const _syncQueue=[];
+function idbPut(){return Promise.resolve();}
+function idbGet(){return Promise.resolve(null);}
+function idbGetAll(){return Promise.resolve([]);}
+function idbDel(){return Promise.resolve();}
+function _enqueue(){} // no-op
+function _flushQueue(){return Promise.resolve();}
+function _loadQueueFromIDB(){return Promise.resolve();}
+function _writeAllToIDB(){return Promise.resolve();}
+window.addEventListener('online',()=>{_isOnline=true;_updateSyncStatus();});
+window.addEventListener('offline',()=>{_isOnline=false;_updateSyncStatus();});
 
 // ===== SUPABASE REST API =====
-async function sbFetch(path,method='GET',body=null){
-  const opts={method,headers:{'apikey':SUPABASE_KEY,'Authorization':'Bearer '+SUPABASE_KEY,'Content-Type':'application/json','Prefer':'return=representation'}};
+async function sbFetch(path,method='GET',body=null,extraHeaders={}){
+  const opts={method,headers:{'apikey':SUPABASE_KEY,'Authorization':'Bearer '+SUPABASE_KEY,'Content-Type':'application/json','Prefer':'return=representation',...extraHeaders}};
   if(body)opts.body=JSON.stringify(body);
   const r=await fetch(SUPABASE_URL+path,opts);
-  if(!r.ok)throw new Error('Supabase '+r.status+' '+await r.text());
+  if(!r.ok)throw new Error('Supabase '+r.status+': '+await r.text());
   if(r.status===204)return null;
   return r.json();
+}
+
+// ===== AUDIT LOG =====
+let _auditEnabled=false; // включается после создания таблиц в Supabase
+async function _audit(tbl,record_id,action,old_data,new_data){
+  if(!_auditEnabled)return;
+  try{
+    await sbFetch('/rest/v1/fin_audit','POST',{tbl,record_id,action,old_data:old_data||null,new_data:new_data||null});
+  }catch(e){console.warn('audit failed',e);}
+}
+async function _checkAuditTable(){
+  try{
+    await sbFetch('/rest/v1/fin_audit?limit=1');
+    _auditEnabled=true;
+  }catch(e){_auditEnabled=false;}
 }
 
 // col/id → one Supabase row in fin_docs
@@ -1274,41 +1235,13 @@ async function _sbSetKV(key,value){
   }catch(e){console.warn('sbSetKV err',e);}
 }
 
-// ===== SYNC QUEUE =====
-async function _enqueue(op){
-  _syncQueue.push(op);
-  // Persist queue to IDB for durability
-  try{await idbPut('syncq',{...op,_qid:undefined});}catch(e){}
-  if(_isOnline)_flushQueue();
-}
-let _flushing=false;
-async function _flushQueue(){
-  if(_flushing||!_isOnline||!_syncQueue.length)return;
-  _flushing=true;
-  const batch=[..._syncQueue];
-  _syncQueue=[];
-  try{
-    for(const op of batch){
-      try{
-        if(op.type==='set')await _sbUpsert(op.col,op.id,op.data);
-        else if(op.type==='del')await sbDel(op.col,op.id);
-        else if(op.type==='kv')await _sbSetKV(op.key,op.value);
-        else if(op.type==='kvdoc')await _sbUpsert('__plan__','main',op.data);
-      }catch(e){console.warn('sync op failed',op,e);_syncQueue.push(op);}
-    }
-    // Clear IDB queue
-    try{const tx=_idb.transaction('syncq','readwrite');tx.objectStore('syncq').clear();}catch(e){}
-    _supabaseOk=true;
-    _updateSyncStatus();
-  }finally{_flushing=false;}
-}
 function _updateSyncStatus(){
   const el=document.getElementById('sync-status');
   if(!el)return;
   if(!_isOnline){el.textContent='📴 Офлайн';el.style.color='var(--yellow)';}
-  else if(_syncQueue.length>0){el.textContent=`⏳ Синхр…`;el.style.color='var(--yellow)';}
-  else if(_supabaseOk){el.textContent='☁️ Синхр';el.style.color='var(--green)';}
-  else{el.textContent='⚠️ Локально';el.style.color='var(--red)';}
+  else if(_supabaseOk){el.textContent='☁️ Supabase';el.style.color='var(--green)';}
+  else{el.textContent='⚠️ Ошибка';el.style.color='var(--red)';}
+  _updateSettingsSyncStatus();
 }
 let db=null; // keep for compatibility — not used
 let S={
@@ -1489,18 +1422,13 @@ async function fetchRate(){
   renderDashboard();
 }
 
-// ===== KV STORE (IndexedDB local + Supabase sync) =====
+// ===== KV STORE (только Supabase) =====
 async function saveKV(path, value){
-  // Local first
-  try{await idbPut('kv',{key:path,value});}catch(e){}
-  // Supabase async
-  _enqueue({type:'kv',key:path,value});
+  await _sbSetKV(path, value);
   _updateSyncStatus();
 }
 async function loadKV(path){
-  // Local IDB (always available)
-  try{const r=await idbGet('kv',path);if(r)return r.value;}catch(e){}
-  return null;
+  try{return await sbGetKV(path);}catch(e){return null;}
 }
 
 // ===== BALANCE CALCULATION (derived from transactions, never stored) =====
@@ -1612,201 +1540,119 @@ function _migrateBalances(){
   }
 }
 
-// ===== MAIN DB =====
+// ===== MAIN DB — только Supabase =====
+function toLocal(){} // no-op
+function fromLocal(){renderAll();}
+
 async function initDB(){
-  const loadEl=document.getElementById('db-loading');
-  if(loadEl)loadEl.style.display='flex';
+  _setLoadingState('loading','Загружаем данные…');
   try{
-    _idb=await openIDB();
-    // Load from IndexedDB instantly (local cache)
-    await fromIDB();
-    // Note: _migrateBalances() is called ONLY inside _syncFromSupabase,
-    // after fresh data is loaded from Supabase — not here on stale IDB cache.
-    // Then sync from Supabase in background
-    _syncFromSupabase();
+    await _loadFromSupabase();
+    _supabaseOk=true;
+    _updateSyncStatus();
   }catch(e){
     console.error('initDB error:',e);
-    fromLocal();
-  }finally{
-    if(loadEl)loadEl.style.display='none';
-    try{const fxStr=await loadKV('fx/rates');if(fxStr){const saved=JSON.parse(fxStr);Object.assign(FX,saved);}}catch(e){}
-    fetchRate();
-    _updateSyncStatus();
+    _setLoadingState('error','Supabase недоступен. Проверьте соединение.<br><button class="btn" style="margin-top:12px" onclick="initDB()">Повторить</button>');
+    return;
   }
+  _setLoadingState('hidden');
+  fetchRate();
+  _checkAuditTable();
 }
 
-function fromLocal(){
-  try{const s=localStorage.getItem('fin4');if(s)S={...S,...JSON.parse(s)};}catch(e){}
-  renderAll();
+function _setLoadingState(state,msg=''){
+  const el=document.getElementById('db-loading');
+  const msgEl=document.getElementById('db-loading-msg');
+  if(!el)return;
+  if(state==='hidden'){el.style.display='none';return;}
+  el.style.display='flex';
+  if(msgEl)msgEl.innerHTML=msg||'';
+  const spinner=document.getElementById('db-loading-spinner');
+  if(spinner)spinner.style.display=state==='loading'?'block':'none';
 }
-function toLocal(){try{localStorage.setItem('fin4',JSON.stringify(S));}catch(e){}}
 
-// Load from IndexedDB (instant, offline-capable)
-async function fromIDB(){
+async function _loadFromSupabase(){
   const cols=['credits','loans','closedLoans','closedCredits','assets','transactions','accounts','creditCards'];
+  const results=await Promise.all(cols.map(col=>sbGetAll(col)));
+  cols.forEach((col,i)=>{S[col]=results[i]||[];});
+  // Plan
+  const planRows=await sbGetAll('__plan__');
+  if(planRows&&planRows.length){const {id,...planData}=planRows[0];S.plan={...S.plan,...planData};}
+  // KV settings
   try{
-    const allDocs=await idbGetAll('docs');
-    // Group by col
-    const byCol={};
-    allDocs.forEach(d=>{
-      if(!d._col)return;
-      if(!byCol[d._col])byCol[d._col]=[];
-      const {_pk,_col,...rest}=d;
-      byCol[d._col].push(rest);
-    });
-    cols.forEach(col=>{if(byCol[col])S[col]=byCol[col];});
-    // Plan
-    if(byCol['__plan__']&&byCol['__plan__'].length){
-      const {_pk,_col,...planData}=byCol['__plan__'][0];
-      S.plan={...S.plan,...planData};
+    const kvRows=await sbFetch('/rest/v1/fin_kv?select=key,value&limit=1000');
+    if(kvRows){
+      const kvMap={};kvRows.forEach(r=>kvMap[r.key]=r.value);
+      if(kvMap['settings/customKW'])try{S.customKW={...S.customKW,...JSON.parse(kvMap['settings/customKW'])};}catch(e){}
+      if(kvMap['settings/customCats'])try{S.customCats=JSON.parse(kvMap['settings/customCats']);}catch(e){}
+      if(kvMap['settings/accOrder'])try{S.accOrder=JSON.parse(kvMap['settings/accOrder']);}catch(e){}
+      if(kvMap['settings/astOrder'])try{S.astOrder=JSON.parse(kvMap['settings/astOrder']);}catch(e){}
+      if(kvMap['profile/main'])try{S.profile=JSON.parse(kvMap['profile/main']);}catch(e){}
+      if(kvMap['settings/hiddenCats'])try{S.hiddenCats=JSON.parse(kvMap['settings/hiddenCats']);}catch(e){}
+      if(kvMap['settings/catLabels'])try{S.catLabels=JSON.parse(kvMap['settings/catLabels']);Object.entries(S.catLabels).forEach(([k,l])=>{CAT_MAP_ALL[k]=l;});}catch(e){}
+      try{const fxStr=kvMap['fx/rates'];if(fxStr){const saved=JSON.parse(fxStr);Object.assign(FX,saved);}}catch(e){}
     }
-    // KV settings
-    const allKV=await idbGetAll('kv');
-    const kvMap={};
-    allKV.forEach(r=>kvMap[r.key]=r.value);
-    if(kvMap['settings/customKW'])try{S.customKW={...S.customKW,...JSON.parse(kvMap['settings/customKW'])};}catch(e){}
-    if(kvMap['settings/customCats'])try{S.customCats=JSON.parse(kvMap['settings/customCats']);}catch(e){}
-    if(kvMap['settings/accOrder'])try{S.accOrder=JSON.parse(kvMap['settings/accOrder']);}catch(e){}
-    if(kvMap['settings/astOrder'])try{S.astOrder=JSON.parse(kvMap['settings/astOrder']);}catch(e){}
-    if(kvMap['profile/main'])try{S.profile=JSON.parse(kvMap['profile/main']);}catch(e){}
-    if(kvMap['settings/hiddenCats'])try{S.hiddenCats=JSON.parse(kvMap['settings/hiddenCats']);}catch(e){}
-    if(kvMap['settings/catLabels'])try{S.catLabels=JSON.parse(kvMap['settings/catLabels']);Object.entries(S.catLabels).forEach(([k,l])=>{CAT_MAP_ALL[k]=l;});}catch(e){}
-    (S.customCats||[]).forEach(c=>{if(c.v&&c.l)CAT_MAP_ALL[c.v]=c.l;});
-  }catch(e){console.error('fromIDB error',e);}
-  // Migrate legacy
+  }catch(e){console.warn('KV load failed',e);}
+  (S.customCats||[]).forEach(c=>{if(c.v&&c.l)CAT_MAP_ALL[c.v]=c.l;});
   (S.transactions||[]).forEach(t=>{if(t.cat==='debt_payment')t.cat='credit';});
   renderAll();
 }
 
-// Sync from Supabase (background, updates UI when done)
-async function _syncFromSupabase(){
-  if(!_isOnline)return;
-  try{
-    const cols=['credits','loans','closedLoans','closedCredits','assets','transactions','accounts','creditCards'];
-    // Flush pending writes/deletes FIRST, then fetch — so deletions are applied before we reload
-    await _loadQueueFromIDB();
-    await _flushQueue();
-    const results=await Promise.all(cols.map(col=>sbGetAll(col).catch(()=>null)));
-    let changed=false;
-    let supabaseLoaded=false;
-    cols.forEach((col,i)=>{
-      if(results[i]===null)return;// network error — keep local
-      S[col]=results[i];
-      changed=true;
-      supabaseLoaded=true;
-    });
-    if(supabaseLoaded)_migrateBalances(); // only migrate after real data arrived
-    // Plan
-    try{
-      const planRows=await sbGetAll('__plan__');
-      if(planRows&&planRows.length){const {id,...planData}=planRows[0];S.plan={...S.plan,...planData};changed=true;}
-    }catch(e){}
-    // KV settings
-    try{
-      const kvRows=await sbFetch('/rest/v1/fin_kv?select=key,value&limit=1000');
-      if(kvRows){
-        const kvMap={};kvRows.forEach(r=>kvMap[r.key]=r.value);
-        if(kvMap['settings/customKW'])try{S.customKW={...S.customKW,...JSON.parse(kvMap['settings/customKW'])};changed=true;}catch(e){}
-        if(kvMap['settings/customCats'])try{S.customCats=JSON.parse(kvMap['settings/customCats']);changed=true;}catch(e){}
-        if(kvMap['settings/accOrder'])try{S.accOrder=JSON.parse(kvMap['settings/accOrder']);changed=true;}catch(e){}
-        if(kvMap['settings/astOrder'])try{S.astOrder=JSON.parse(kvMap['settings/astOrder']);changed=true;}catch(e){}
-        if(kvMap['profile/main'])try{S.profile=JSON.parse(kvMap['profile/main']);changed=true;}catch(e){}
-        if(kvMap['settings/hiddenCats'])try{S.hiddenCats=JSON.parse(kvMap['settings/hiddenCats']);changed=true;}catch(e){}
-        if(kvMap['settings/catLabels'])try{S.catLabels=JSON.parse(kvMap['settings/catLabels']);Object.entries(S.catLabels).forEach(([k,l])=>{CAT_MAP_ALL[k]=l;});changed=true;}catch(e){}
-        // Save all KV to IDB
-        for(const [k,v] of Object.entries(kvMap))try{await idbPut('kv',{key:k,value:v});}catch(e){}
-      }
-    }catch(e){}
-    if(changed){
-      (S.customCats||[]).forEach(c=>{if(c.v&&c.l)CAT_MAP_ALL[c.v]=c.l;});
-      (S.transactions||[]).forEach(t=>{if(t.cat==='debt_payment')t.cat='credit';});
-      // Update IDB with fresh Supabase data
-      await _writeAllToIDB();
-      toLocal();
-      renderAll();
-    }
-    _supabaseOk=true;
-    _updateSyncStatus();
-    // Flush pending writes
-    _flushQueue();
-  }catch(e){
-    console.warn('Supabase sync failed (offline?)');
-    _supabaseOk=false;
-    _updateSyncStatus();
-  }
-}
-
-async function _loadQueueFromIDB(){
-  try{
-    const q=await idbGetAll('syncq');
-    if(q&&q.length){_syncQueue=[..._syncQueue,...q];}
-  }catch(e){}
-}
-
-async function _writeAllToIDB(){
-  if(!_idb)return;
-  try{
-    const cols=['credits','loans','closedLoans','closedCredits','assets','transactions','accounts','creditCards'];
-    const tx=_idb.transaction('docs','readwrite');
-    const store=tx.objectStore('docs');
-    store.clear();
-    cols.forEach(col=>{
-      (S[col]||[]).forEach(item=>{
-        store.put({...item,_pk:col+'::'+item.id,_col:col});
-      });
-    });
-    // Plan
-    store.put({...S.plan,_pk:'__plan__::main',_col:'__plan__',id:'main'});
-    await new Promise((res,rej)=>{tx.oncomplete=res;tx.onerror=e=>rej(e);});
-  }catch(e){console.warn('_writeAllToIDB',e);}
-}
-
 async function save(col,item){
   if(!item.id)item.id=Date.now()+Math.random().toString(36).slice(2,5);
+  // Старая запись для audit
+  const oldItem=S[col].find(x=>x.id===item.id)||null;
+  const isNew=!oldItem;
   // Update in-memory
   const i=S[col].findIndex(x=>x.id===item.id);
   if(i>=0)S[col][i]=item;else S[col].push(item);
-  // Local IDB
-  try{await idbPut('docs',{...item,_pk:col+'::'+item.id,_col:col});}catch(e){}
-  toLocal();
-  // Supabase: try direct write first, fall back to queue
+  // Supabase — единственное хранилище
   const {id,...data}=item;
-  if(_isOnline){
-    try{
-      // Check if exists
-      const rows=await sbFetch(`/rest/v1/fin_docs?col=eq.${encodeURIComponent(col)}&id=eq.${encodeURIComponent(item.id)}&select=col`);
-      if(rows&&rows.length){
-        await sbFetch(`/rest/v1/fin_docs?col=eq.${encodeURIComponent(col)}&id=eq.${encodeURIComponent(item.id)}`,'PATCH',{data});
-      }else{
-        await sbFetch('/rest/v1/fin_docs','POST',{col,id:item.id,data});
-      }
-      _supabaseOk=true;_updateSyncStatus();
-      return;
-    }catch(e){
-      console.warn('direct save failed, queuing',e);
-      showToast('⚠️ Ошибка сохранения: '+e.message);
+  try{
+    const rows=await sbFetch(`/rest/v1/fin_docs?col=eq.${encodeURIComponent(col)}&id=eq.${encodeURIComponent(item.id)}&select=col`);
+    if(rows&&rows.length){
+      await sbFetch(`/rest/v1/fin_docs?col=eq.${encodeURIComponent(col)}&id=eq.${encodeURIComponent(item.id)}`,'PATCH',{data});
+    }else{
+      await sbFetch('/rest/v1/fin_docs','POST',{col,id:item.id,data});
     }
+    _supabaseOk=true;_updateSyncStatus();
+    // Audit log
+    _audit(col,item.id,isNew?'create':'update',oldItem?{...oldItem}:null,{...item});
+  }catch(e){
+    console.error('save failed',e);
+    showToast('❌ Ошибка сохранения: '+e.message);
+    _supabaseOk=false;_updateSyncStatus();
+    throw e;
   }
-  _enqueue({type:'set',col,id:item.id,data});
-  _updateSyncStatus();
 }
 async function del(col,id){
+  const oldItem=S[col].find(x=>x.id===id)||null;
   S[col]=S[col].filter(x=>x.id!==id);
-  // Local IDB
-  try{await idbDel('docs',col+'::'+id);}catch(e){}
-  toLocal();
-  // Supabase async
-  _enqueue({type:'del',col,id});
+  // Supabase — hard delete (soft delete для транзакций отдельно)
+  try{
+    await sbFetch(`/rest/v1/fin_docs?col=eq.${encodeURIComponent(col)}&id=eq.${encodeURIComponent(id)}`,'DELETE');
+    _audit(col,id,'delete',oldItem,null);
+  }catch(e){
+    console.error('del failed',e);
+    showToast('❌ Ошибка удаления: '+e.message);
+  }
   _updateSyncStatus();
 }
 async function savePlanDB(){
-  // Local IDB
-  try{await idbPut('docs',{...S.plan,_pk:'__plan__::main',_col:'__plan__',id:'main'});}catch(e){}
-  toLocal();
-  // Supabase async
   const {id:_,...planData}=S.plan;
-  _enqueue({type:'set',col:'__plan__',id:'main',data:planData});
-  _updateSyncStatus();
+  try{
+    const rows=await sbFetch(`/rest/v1/fin_docs?col=eq.__plan__&id=eq.main&select=col`);
+    if(rows&&rows.length){
+      await sbFetch(`/rest/v1/fin_docs?col=eq.__plan__&id=eq.main`,'PATCH',{data:planData});
+    }else{
+      await sbFetch('/rest/v1/fin_docs','POST',{col:'__plan__',id:'main',data:planData});
+    }
+    _supabaseOk=true;_updateSyncStatus();
+    _audit('__plan__','main','update',null,planData);
+  }catch(e){
+    console.error('savePlanDB failed',e);
+    showToast('❌ Ошибка сохранения плана: '+e.message);
+  }
 }
 // Get plan for a specific month — monthly override or fall back to default
 function getPlanForMonth(year, month){
@@ -2476,55 +2322,6 @@ function renderAccounts(){
   }).join('');
   if(isManual)_initDnd(el,'accounts');
 
-  // TEMP FIX: humo balance reset
-  const _humoAcc=S.accounts.find(a=>a.name==='TBC humo');
-  const _humoFixDiv=document.getElementById('humo-fix-btn');
-  if(_humoFixDiv)_humoFixDiv.remove();
-  if(_humoAcc&&Math.abs(calcBalance(_humoAcc.id)-100000)>500){
-    const _hb=document.createElement('div');
-    _hb.id='humo-fix-btn';
-    _hb.style.cssText='margin:12px 0;padding:12px;background:var(--red-bg);border:1px solid var(--red-border);border-radius:var(--r);display:flex;align-items:center;justify-content:space-between;gap:10px';
-    _hb.innerHTML=`<div style="font-size:13px;color:var(--red)">⚠️ TBC humo: ${fmt(calcBalance(_humoAcc.id),'UZS')} (должно быть 100 000 сум)</div>
-      <button class="btn btn-red" style="font-size:12px;padding:6px 12px" onclick="fixHumoBalance()">Исправить → 100 000 сум</button>`;
-    el.appendChild(_hb);
-  }
-}
-
-async function fixHumoBalance(){
-  const acc=S.accounts.find(a=>a.name==='TBC humo');
-  if(!acc)return;
-  const since='2026-12-04';
-  let delta=0;
-  (S.transactions||[]).forEach(tx=>{
-    if(tx.date<since)return;
-    if(tx.type==='transfer'){
-      if(tx.accountId===acc.id)delta-=(tx.amount||0);
-      if(tx.toAccountId===acc.id)delta+=(tx.toAmount??tx.amount??0);
-    } else if(tx.accountId===acc.id){
-      delta+=(tx.type==='income'?1:-1)*(tx.amount||0);
-    }
-  });
-  acc.initialBalance=100000-delta;
-  acc.balanceSince=since;
-  delete acc.balance;
-  // Direct upsert to Supabase to make sure it's saved
-  const {id,...data}=acc;
-  try{
-    const rows=await sbFetch(`/rest/v1/fin_docs?col=eq.accounts&id=eq.${encodeURIComponent(acc.id)}&select=col`);
-    if(rows&&rows.length){
-      await sbFetch(`/rest/v1/fin_docs?col=eq.accounts&id=eq.${encodeURIComponent(acc.id)}`,'PATCH',{data});
-    }else{
-      await sbFetch('/rest/v1/fin_docs','POST',{col:'accounts',id:acc.id,data});
-    }
-    // Also update in-memory and IDB
-    const i=S.accounts.findIndex(x=>x.id===acc.id);
-    if(i>=0)S.accounts[i]=acc;
-    try{await idbPut('docs',{...acc,_pk:'accounts::'+acc.id,_col:'accounts'});}catch(e){}
-    renderAccounts();renderDashboard();
-    alert(`✅ Сохранено в Supabase!\ninitialBalance=${acc.initialBalance}\ncalcBalance=${calcBalance(acc.id)}`);
-  }catch(e){
-    alert('❌ Ошибка сохранения в Supabase: '+e.message+'\nПопробуй ещё раз');
-  }
 }
 
 // ===== RATE CALCULATION (Excel RATE function equivalent) =====
@@ -5087,7 +4884,21 @@ function renderAnalyticsPeriod(){
     const evs=getPlannedEventsForMonth(pm.getFullYear(),pm.getMonth()).filter(ev=>!ev.auto);
     evs.filter(ev=>ev.type==='expense').forEach(ev=>{
       const evD=new Date(ev.date);evD.setHours(12);
-      if(evD>=futureFrom&&evD>=fromD&&evD<=toD) planEvs.push({name:ev.name||ev.description||'Плановый расход',amount:ev.amount||0,currency:ev.currency||'RUB',date:ev.date,type:'plan'});
+      if(evD>=futureFrom&&evD>=fromD&&evD<=toD){
+        // Проверяем, не оплачено ли уже (по имени в описании транзакции)
+        const evName=(ev.name||ev.description||'').toLowerCase().trim();
+        const alreadyPaid=(S.transactions||[]).some(tx=>{
+          if(tx.date!==ev.date)return false;
+          if(tx.type!=='expense')return false;
+          if(evName.length>2&&(tx.description||'').toLowerCase().includes(evName))return true;
+          const sameCat=ev.cat&&tx.cat&&ev.cat===tx.cat;
+          const sameCur=(ev.currency||'RUB')===(tx.currency||'RUB');
+          const sameAmt=(ev.amount||0)===(tx.amount||0);
+          if(sameCat&&sameCur&&sameAmt)return true;
+          return false;
+        });
+        if(!alreadyPaid) planEvs.push({name:ev.name||ev.description||'Плановый расход',amount:ev.amount||0,currency:ev.currency||'RUB',date:ev.date,type:'plan'});
+      }
     });
     evs.filter(ev=>ev.type==='income').forEach(ev=>{
       const evD=new Date(ev.date);evD.setHours(12);
@@ -5110,14 +4921,18 @@ function renderAnalyticsPeriod(){
   const totalOblig=upcomingRUB+planEvRUB;
   const planIncRUB=planIncs.reduce((s,p)=>s+toRUB(p.amount,p.currency),0);
 
-  // Баланс накопительных счётов (если период будущий — учитываем как стартовый)
+  // Текущий баланс всех ликвидных счетов + накопительных
   const isFuturePeriod=fromD>todayD;
-  const liquidSavs=(S.assets||[]).filter(a=>a.assetType==='savings');
-  const savingsRUB=liquidSavs.reduce((s,a)=>s+toRUB(a.amount||0,a.currency||'RUB'),0);
+  const liquidAccs2=(S.accounts||[]).filter(a=>a.type==='debit'||a.type==='cash'||!a.type||a.type==='Дебетовая карта'||a.type==='Наличные');
+  const liquidSavs=(S.assets||[]).filter(a=>a.assetType==='savings'||a.assetType==='deposit');
+  const currentBalanceRUB=liquidAccs2.reduce((s,a)=>s+toRUB(calcBalance(a.id),a.currency||'RUB'),0)
+    +liquidSavs.reduce((s,a)=>s+toRUB(calcBalance('asset:'+a.id),a.currency||'RUB'),0);
+  const savingsRUB=liquidSavs.reduce((s,a)=>s+toRUB(calcBalance('asset:'+a.id),a.currency||'RUB'),0);
 
-  // Свободно = получено − потрачено − обязательные впереди
-  const freeNow=incFact-expFact-debtFact; // уже потрачено из полученного
-  const afterOblig=freeNow+planIncRUB-totalOblig+(isFuturePeriod?savingsRUB:0); // плюс плановые доходы минус обязательные
+  // Свободно сейчас = текущий реальный баланс всех счетов
+  const freeNow=currentBalanceRUB;
+  // Останется = текущий баланс + плановые доходы − обязательные платежи
+  const afterOblig=freeNow+planIncRUB-totalOblig;
 
   const fmtRUB=v=>fmt(Math.round(v),'RUB');
 
@@ -5142,11 +4957,11 @@ function renderAnalyticsPeriod(){
       <div style="font-size:10px;color:var(--text3);margin-bottom:3px">📥 Плановые доходы</div>
       <div style="font-size:16px;font-weight:700;color:var(--green)">${fmtRUB(planIncRUB)}</div>
     </div>`:''}
-    ${!isFuturePeriod?`<div style="background:var(--bg3);border-radius:10px;padding:10px 12px">
-      <div style="font-size:10px;color:var(--text3);margin-bottom:3px">🆓 Свободно сейчас</div>
+    <div style="background:var(--bg3);border-radius:10px;padding:10px 12px">
+      <div style="font-size:10px;color:var(--text3);margin-bottom:3px">💳 Доступно сейчас</div>
       <div style="font-size:16px;font-weight:700;color:${freeNow>=0?'var(--green)':'var(--red)'}">${fmtRUB(freeNow)}</div>
-      <div style="font-size:10px;color:var(--text3)">получено − потрачено</div>
-    </div>`:''}
+      <div style="font-size:10px;color:var(--text3)">все счета + накопительный</div>
+    </div>
   </div>`;
 
   if(planIncs.length>0){
@@ -5179,7 +4994,7 @@ function renderAnalyticsPeriod(){
       <div style="font-size:14px;font-weight:700;color:var(--red)">−${fmtRUB(totalOblig)}</div>
     </div></div>`;
     html+=`<div style="background:var(--bg3);border-radius:10px;padding:10px 12px;display:flex;justify-content:space-between;align-items:center">
-      <div style="font-size:12px;color:var(--text2)">🏁 ${isFuturePeriod?'Останется с учётом доходов':'Останется после всех обязательных'}</div>
+      <div style="font-size:12px;color:var(--text2)">🏁 Останется на ${fmtD(toVal)}</div>
       <div style="font-size:16px;font-weight:700;color:${afterOblig>=0?'var(--green)':'var(--red)'}">${fmtRUB(afterOblig)}</div>
     </div>`;
   } else if(planIncRUB>0){
@@ -6714,15 +6529,18 @@ async function importJSON(){
       if(parsed.hiddenCats)S.hiddenCats=parsed.hiddenCats;
       if(parsed.catLabels)S.catLabels=parsed.catLabels;
       if(parsed.profile)S.profile=parsed.profile;
-      // Write all to IDB
-      await _writeAllToIDB();
-      toLocal();
-      // Push to Supabase
-      cols.forEach(col=>{
-        (S[col]||[]).forEach(item=>{const {id,...data}=item;_enqueue({type:'set',col,id:item.id,data});});
-      });
-      _enqueue({type:'set',col:'__plan__',id:'main',data:S.plan});
-      _flushQueue();
+      // Push all to Supabase
+      _setLoadingState('loading','Импортируем данные в Supabase…');
+      try{
+        for(const col of cols){
+          for(const item of (S[col]||[])){
+            const {id,...data}=item;
+            await save(col,item);
+          }
+        }
+        await savePlanDB();
+      }catch(e){console.warn('import push err',e);}
+      _setLoadingState('hidden');
       renderAll();
       showToast('✅ Импорт завершён');
     }catch(e){showToast('❌ Ошибка импорта: '+e.message);}
@@ -7918,20 +7736,15 @@ async function _migrateLegacyData(){
         S[col]=local[col];
         for(const item of local[col]){
           if(!item.id)continue;
-          const {id,...data}=item;
-          _enqueue({type:'set',col,id,data});
+          await save(col,item);
           count++;
         }
       }
     }
     if(local.plan){
       S.plan={...S.plan,...local.plan};
-      _enqueue({type:'set',col:'__plan__',id:'main',data:S.plan});
+      await savePlanDB();
     }
-    // Write IDB
-    await _writeAllToIDB();
-    toLocal();
-    _flushQueue();
     renderAll();
     showToast(`✅ Мигрировано ${count} записей в Supabase`);
   }catch(e){showToast('❌ Ошибка миграции: '+e.message);}
@@ -7942,21 +7755,15 @@ function _updateSettingsSyncStatus(){
   const el=document.getElementById('set-sync-status');
   if(!el)return;
   if(!_isOnline)el.textContent='📴 Офлайн';
-  else if(_syncQueue.length>0)el.textContent=`⏳ Ожидает (${_syncQueue.length})`;
-  else if(_supabaseOk)el.textContent='✅ Синхронизировано';
+  else if(_supabaseOk)el.textContent='✅ Синхронизировано с Supabase';
   else el.textContent='⚠️ Не подключено';
 }
 
-// Auto-save before unload
-window.addEventListener('beforeunload',()=>{
-  toLocal();
-  if(_idb)try{_writeAllToIDB();}catch(e){}
-});
-
-// Periodic sync every 5 minutes
-setInterval(()=>{
-  if(_isOnline&&_syncQueue.length>0)_flushQueue();
-},5*60*1000);
+// Periodic reload from Supabase (realtime обновления)
+setInterval(async()=>{
+  if(!_isOnline||!_supabaseOk)return;
+  try{await _loadFromSupabase();}catch(e){}
+},2*60*1000); // каждые 2 минуты
 
 // PWA Service Worker registration
 if('serviceWorker' in navigator){
@@ -8002,10 +7809,10 @@ if('serviceWorker' in navigator){
 </div>
 
 <!-- DB Loading -->
-<div id="db-loading" style="display:none;position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(8,8,15,.85);z-index:9999;align-items:center;justify-content:center;flex-direction:column;gap:14px;backdrop-filter:blur(8px)">
-  <div style="width:38px;height:38px;border-radius:50%;border:3px solid var(--border2);border-top-color:var(--accent);animation:spin .8s linear infinite"></div>
-  <div style="color:var(--text2);font-size:14px">Загружаем данные…</div>
+<div id="db-loading" style="display:flex;position:fixed;top:0;left:0;right:0;bottom:0;background:var(--bg);z-index:9999;align-items:center;justify-content:center;flex-direction:column;gap:14px">
   <style>@keyframes spin{to{transform:rotate(360deg)}}</style>
+  <div id="db-loading-spinner" style="width:40px;height:40px;border-radius:50%;border:3px solid var(--border2);border-top-color:var(--accent);animation:spin .8s linear infinite"></div>
+  <div id="db-loading-msg" style="color:var(--text2);font-size:14px;text-align:center;padding:0 24px">Загружаем данные…</div>
 </div>
 
 <!-- Custom confirm dialog -->
