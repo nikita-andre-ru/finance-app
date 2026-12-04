@@ -2448,12 +2448,16 @@ function renderAccounts(){
   const _fixDiv=document.getElementById('tbc-fix-btn');
   if(_fixDiv)_fixDiv.remove();
   const _tbcCalc=_tbcAcc?calcBalance(_tbcAcc.id):null;
-  if(_tbcAcc&&Math.abs(_tbcCalc-36015)>100){
+  if(_tbcAcc){
     const _btn=document.createElement('div');
     _btn.id='tbc-fix-btn';
-    _btn.style.cssText='margin:12px 0;padding:12px;background:var(--red-bg);border:1px solid var(--red-border);border-radius:var(--r);display:flex;align-items:center;justify-content:space-between;gap:10px';
-    _btn.innerHTML=`<div style="font-size:13px;color:var(--red)">⚠️ TBC visa: баланс ${fmt(_tbcCalc,'UZS')} (должно быть 36 015 сум)</div>
-      <button class="btn btn-red" style="white-space:nowrap;font-size:12px;padding:6px 12px" onclick="fixTbcVisaBalance()">Исправить → 36 015 сум</button>`;
+    _btn.style.cssText='margin:12px 0;padding:12px;background:var(--red-bg);border:1px solid var(--red-border);border-radius:var(--r)';
+    const _tbcWrong=Math.abs(_tbcCalc-36015)>100;
+    _btn.innerHTML=`<div style="font-size:13px;color:var(--red);margin-bottom:8px">⚠️ TBC visa: calc=${_tbcCalc} initBal=${_tbcAcc.initialBalance??'—'} balSince=${_tbcAcc.balanceSince||'—'} bal=${_tbcAcc.balance??'—'}</div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        ${_tbcWrong?`<button class="btn btn-red" style="font-size:12px;padding:6px 12px" onclick="fixTbcVisaBalance()">Исправить → 36 015 сум</button>`:'<span style="color:var(--green);font-size:12px">✅ Баланс верный</span>'}
+        <button class="btn" style="font-size:12px;padding:6px 12px;background:var(--bg2)" onclick="debugTbcTx()">🔍 Показать транзакции</button>
+      </div>`;
     el.appendChild(_btn);
   }
 }
@@ -2463,10 +2467,34 @@ async function fixTbcVisaBalance(){
   if(!acc){alert('Счёт TBC visa не найден');return;}
   acc.initialBalance=36015;
   acc.balanceSince='2026-12-04';
+  delete acc.balance;
   await save('accounts',acc);
   renderAccounts();
   renderDashboard();
   alert('✅ Готово! Баланс TBC visa теперь 36 015 сум');
+}
+
+function debugTbcTx(){
+  const acc=S.accounts.find(a=>a.name==='TBC visa');
+  const humo=S.accounts.find(a=>a.name==='TBC humo');
+  const lines=[];
+  if(acc){
+    lines.push(`=== TBC visa ===`);
+    lines.push(`balance=${acc.balance??'—'} initialBalance=${acc.initialBalance??'—'} balanceSince=${acc.balanceSince||'—'}`);
+    lines.push(`calcBalance=${calcBalance(acc.id)}`);
+    const txs=(S.transactions||[]).filter(t=>t.accountId===acc.id||t.toAccountId===acc.id);
+    lines.push(`Транзакции (${txs.length}):`);
+    txs.forEach(t=>lines.push(`  ${t.date} ${t.type} ${t.amount} → ${t.toAccountId||''} desc=${t.description||''}`));
+  }
+  if(humo){
+    lines.push(`\n=== TBC humo ===`);
+    lines.push(`balance=${humo.balance??'—'} initialBalance=${humo.initialBalance??'—'} balanceSince=${humo.balanceSince||'—'}`);
+    lines.push(`calcBalance=${calcBalance(humo.id)}`);
+    const txs=(S.transactions||[]).filter(t=>t.accountId===humo.id||t.toAccountId===humo.id);
+    lines.push(`Транзакции (${txs.length}):`);
+    txs.forEach(t=>lines.push(`  ${t.date} ${t.type} ${t.amount} → ${t.toAccountId||''} desc=${t.description||''}`));
+  }
+  alert(lines.join('\n'));
 }
 
 // ===== RATE CALCULATION (Excel RATE function equivalent) =====
