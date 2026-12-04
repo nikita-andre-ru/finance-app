@@ -3589,9 +3589,16 @@ async function saveTx(){
   // Balance is now computed from transactions — no manual rollback needed
 
   if(dir==='expense'){
-    const curBal=calcBalance(accId);
+    // When editing, the old transaction is already counted in calcBalance.
+    // So we calculate balance as if the old tx didn't exist, then subtract new amount.
     const accObj=accId.startsWith('asset:')?S.assets.find(x=>x.id===accId.slice(6)):S.accounts.find(x=>x.id===accId);
     const accCur=accObj?.currency||currency;
+    const oldTx=editId?S.transactions.find(x=>x.id===editId):null;
+    let curBal=calcBalance(accId);
+    // If editing and old tx was expense on same account, add it back to get "pre-tx" balance
+    if(oldTx&&oldTx.type==='expense'&&oldTx.accountId===accId){
+      curBal+=oldTx.amount||0;
+    }
     if(curBal-amt<0){if(!await askYes(`На счёте ${fmt(curBal,accCur)}, расход ${fmt(amt,currency)} уведёт баланс в минус. Продолжить?`))return;}
   }
   const item={name,amount:amt,date,cat,type:dir,accountId:accId,currency};
@@ -3618,6 +3625,8 @@ async function saveTx(){
       }
     }
   }else{item.fxSnapshot={UZS_RUB:FX.UZS_RUB,USD_RUB:FX.USD_RUB,EUR_RUB:FX.EUR_RUB,BTC_RUB:FX.BTC_RUB,RUB_UZS:FX.RUB_UZS};}
+  // Preserve fxSnapshot from original when editing (don't recalc at edit time)
+  if(editId){const oldTx2=S.transactions.find(x=>x.id===editId);if(oldTx2?.fxSnapshot)item.fxSnapshot=oldTx2.fxSnapshot;}
   await save('transactions',item);
   closeM('modal-tx');
   renderDashboard();renderBudget();renderAccounts();
