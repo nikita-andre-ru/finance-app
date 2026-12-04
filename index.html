@@ -1562,7 +1562,8 @@ async function initDB(){
     _idb=await openIDB();
     // Load from IndexedDB instantly (local cache)
     await fromIDB();
-    _migrateBalances();
+    // Note: _migrateBalances() is called ONLY inside _syncFromSupabase,
+    // after fresh data is loaded from Supabase — not here on stale IDB cache.
     // Then sync from Supabase in background
     _syncFromSupabase();
   }catch(e){
