@@ -6054,19 +6054,22 @@ function renderForecast(){
     const evs=getPlannedEventsForMonth(scanY,scanM).filter(ev=>!ev.auto);
     evs.forEach(ev=>{
       if(ev.date>=todayStr&&ev.date<=targetStr){
-        // Skip if already paid: match by date + (exact amount OR same category) + same type
+        // Skip if already paid: match by date + type + name in description (primary),
+        // or category + same-currency exact amount (fallback)
         const alreadyPaid=(S.transactions||[]).some(tx=>{
           if(tx.date!==ev.date)return false;
           if(ev.type==='expense'&&tx.type!=='expense')return false;
           if(ev.type==='income'&&tx.type!=='income')return false;
-          const evAmt=ev.amount||0;
-          const txAmt=tx.amount||0;
-          const sameAmount=evAmt>0&&txAmt===evAmt;
+          const evName=(ev.name||'').toLowerCase().trim();
+          const txDesc=(tx.description||'').toLowerCase();
+          // Primary: name mentioned in description
+          if(evName.length>2&&txDesc.includes(evName))return true;
+          // Fallback: same category + exact amount in same currency
           const sameCat=ev.cat&&tx.cat&&ev.cat===tx.cat;
-          const sameName=ev.name&&(tx.description||'').toLowerCase().includes(ev.name.toLowerCase());
-          // Need at least 2 matching signals, or exact amount+category
-          const signals=[sameAmount,sameCat,sameName].filter(Boolean).length;
-          return signals>=2||(sameAmount&&sameCat);
+          const sameCur=(ev.currency||'RUB')===(tx.currency||'RUB');
+          const sameAmt=(ev.amount||0)===( tx.amount||0);
+          if(sameCat&&sameCur&&sameAmt&&sameAmt)return true;
+          return false;
         });
         if(!alreadyPaid) events.push({...ev,_src:'plan'});
       }
