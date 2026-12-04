@@ -1147,6 +1147,22 @@ let _syncQueue=[]; // pending Supabase writes
 let _isOnline=navigator.onLine;
 let _supabaseOk=false;
 window.addEventListener('online',()=>{_isOnline=true;_flushQueue();});
+window.addEventListener('beforeunload',()=>{
+  // Best-effort sync before page unload (Ctrl+R, close tab, etc.)
+  if(_isOnline&&_syncQueue.length>0){
+    const batch=[..._syncQueue];
+    batch.forEach(op=>{
+      try{
+        if(op.type==='set'){
+          // Use sendBeacon for guaranteed delivery even on page close
+          const url=_sbUrl+'/rest/v1/'+op.col;
+          const body=JSON.stringify({id:op.id,...op.data});
+          navigator.sendBeacon&&navigator.sendBeacon(url+'?on_conflict=id',new Blob([body],{type:'application/json'}));
+        }
+      }catch(e){}
+    });
+  }
+});
 window.addEventListener('offline',()=>{_isOnline=false;});
 
 // ===== INDEXEDDB =====
@@ -1753,8 +1769,15 @@ async function save(col,item){
   // Local IDB
   try{await idbPut('docs',{...item,_pk:col+'::'+item.id,_col:col});}catch(e){}
   toLocal();
-  // Supabase async
+  // Supabase: try direct write first, fall back to queue
   const {id,...data}=item;
+  if(_isOnline){
+    try{
+      await _sbUpsert(col,item.id,data);
+      _supabaseOk=true;_updateSyncStatus();
+      return;
+    }catch(e){console.warn('direct save failed, queuing',e);}
+  }
   _enqueue({type:'set',col,id:item.id,data});
   _updateSyncStatus();
 }
