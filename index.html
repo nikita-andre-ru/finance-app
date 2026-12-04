@@ -2443,6 +2443,42 @@ function renderAccounts(){
     </div>`;
   }).join('');
   if(isManual)_initDnd(el,'accounts');
+
+  // TEMP FIX: humo balance reset
+  const _humoAcc=S.accounts.find(a=>a.name==='TBC humo');
+  const _humoFixDiv=document.getElementById('humo-fix-btn');
+  if(_humoFixDiv)_humoFixDiv.remove();
+  if(_humoAcc&&Math.abs(calcBalance(_humoAcc.id)-100000)>500){
+    const _hb=document.createElement('div');
+    _hb.id='humo-fix-btn';
+    _hb.style.cssText='margin:12px 0;padding:12px;background:var(--red-bg);border:1px solid var(--red-border);border-radius:var(--r);display:flex;align-items:center;justify-content:space-between;gap:10px';
+    _hb.innerHTML=`<div style="font-size:13px;color:var(--red)">⚠️ TBC humo: ${fmt(calcBalance(_humoAcc.id),'UZS')} (должно быть 100 000 сум)</div>
+      <button class="btn btn-red" style="font-size:12px;padding:6px 12px" onclick="fixHumoBalance()">Исправить → 100 000 сум</button>`;
+    el.appendChild(_hb);
+  }
+}
+
+async function fixHumoBalance(){
+  const acc=S.accounts.find(a=>a.name==='TBC humo');
+  if(!acc)return;
+  // initialBalance = target - delta of today's txs
+  const since='2026-12-04';
+  let delta=0;
+  (S.transactions||[]).forEach(tx=>{
+    if(tx.date<since)return;
+    if(tx.type==='transfer'){
+      if(tx.accountId===acc.id)delta-=(tx.amount||0);
+      if(tx.toAccountId===acc.id)delta+=(tx.toAmount??tx.amount??0);
+    } else if(tx.accountId===acc.id){
+      delta+=(tx.type==='income'?1:-1)*(tx.amount||0);
+    }
+  });
+  acc.initialBalance=100000-delta;
+  acc.balanceSince=since;
+  delete acc.balance;
+  await save('accounts',acc);
+  renderAccounts();renderDashboard();
+  alert(`✅ TBC humo исправлен: initialBalance=${acc.initialBalance}, calcBalance=${calcBalance(acc.id)}`);
 }
 
 // ===== RATE CALCULATION (Excel RATE function equivalent) =====
