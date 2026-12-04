@@ -1532,9 +1532,19 @@ function calcBalance(id){
 }
 // Migrate accounts/assets to use initialBalance if not done yet
 function _migrateBalances(){
+  // Safety: don't migrate if data looks empty/unloaded
+  // (accounts and assets must have at least some data from Supabase)
+  const hasAccounts=(S.accounts||[]).length>0;
+  const hasAssets=(S.assets||[]).length>0;
+  if(!hasAccounts&&!hasAssets)return; // nothing loaded yet — skip
+
   let changed=false;
   (S.accounts||[]).forEach(a=>{
     if(a.initialBalance===undefined){
+      // Don't migrate account with zero balance if it has no transactions —
+      // likely data not loaded yet
+      const hasTx=(S.transactions||[]).some(t=>t.accountId===a.id||t.toAccountId===a.id);
+      if((a.balance??0)===0&&!hasTx)return; // skip — probably empty/unloaded
       a.initialBalance=a.balance??0;
       a.balanceSince=today();
       changed=true;
@@ -1542,6 +1552,8 @@ function _migrateBalances(){
   });
   (S.assets||[]).forEach(a=>{
     if(a.initialAmount===undefined){
+      // Don't migrate asset with zero amount — likely data not loaded yet
+      if((a.amount??0)===0)return; // skip — probably empty/unloaded
       a.initialAmount=a.amount??0;
       a.balanceSince=today();
       changed=true;
@@ -1549,8 +1561,8 @@ function _migrateBalances(){
   });
   if(changed){
     // Persist migration silently
-    (S.accounts||[]).forEach(a=>save('accounts',a));
-    (S.assets||[]).forEach(a=>save('assets',a));
+    (S.accounts||[]).forEach(a=>{if(a.initialBalance!==undefined)save('accounts',a);});
+    (S.assets||[]).forEach(a=>{if(a.initialAmount!==undefined)save('assets',a);});
   }
 }
 
@@ -1630,12 +1642,14 @@ async function _syncFromSupabase(){
     await _flushQueue();
     const results=await Promise.all(cols.map(col=>sbGetAll(col).catch(()=>null)));
     let changed=false;
+    let supabaseLoaded=false;
     cols.forEach((col,i)=>{
       if(results[i]===null)return;// network error — keep local
       S[col]=results[i];
       changed=true;
+      supabaseLoaded=true;
     });
-    _migrateBalances();
+    if(supabaseLoaded)_migrateBalances(); // only migrate after real data arrived
     // Plan
     try{
       const planRows=await sbGetAll('__plan__');
