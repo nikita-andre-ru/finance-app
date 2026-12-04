@@ -6009,10 +6009,10 @@ function renderForecast(){
   const isFromToday=todayStr===realTodayStr;
 
   // --- Текущий ликвидный баланс (реальный, сейчас) ---
-  const liquidAccs=S.accounts.filter(a=>a.type==='debit'||a.type==='cash'||!a.type);
+  const liquidAccs=S.accounts.filter(a=>a.type==='debit'||a.type==='cash'||!a.type||a.type==='Дебетовая карта'||a.type==='Наличные');
   const liquidSavs=(S.assets||[]).filter(a=>a.assetType==='savings'||a.assetType==='deposit');
-  const liquidNow=liquidAccs.reduce((s,a)=>s+toRUB(a.balance||0,a.currency||'RUB'),0)
-                 +liquidSavs.reduce((s,a)=>s+toRUB(a.amount||0,a.currency||'RUB'),0);
+  const liquidNow=liquidAccs.reduce((s,a)=>s+toRUB(calcBalance(a.id),a.currency||'RUB'),0)
+                 +liquidSavs.reduce((s,a)=>s+toRUB(calcBalance('asset:'+a.id),a.currency||'RUB'),0);
   // Если старт не сегодня — прокручиваем баланс вперёд до даты старта
   let liquidRUB=liquidNow;
   if(!isFromToday){
@@ -6053,7 +6053,18 @@ function renderForecast(){
   while(scanY<tY||(scanY===tY&&scanM<=tM)){
     const evs=getPlannedEventsForMonth(scanY,scanM).filter(ev=>!ev.auto);
     evs.forEach(ev=>{
-      if(ev.date>=todayStr&&ev.date<=targetStr) events.push({...ev,_src:'plan'});
+      if(ev.date>=todayStr&&ev.date<=targetStr){
+        // Skip if already paid: check if a real transaction exists on the same date with similar amount
+        const alreadyPaid=(S.transactions||[]).some(tx=>{
+          if(tx.date!==ev.date)return false;
+          if(ev.type==='expense'&&tx.type!=='expense'&&tx.type!=='transfer')return false;
+          if(ev.type==='income'&&tx.type!=='income')return false;
+          const evAmt=ev.amount||0;
+          const txAmt=tx.amount||0;
+          return Math.abs(txAmt-evAmt)/Math.max(evAmt,1)<0.05; // within 5%
+        });
+        if(!alreadyPaid) events.push({...ev,_src:'plan'});
+      }
     });
     scanM++;if(scanM>11){scanM=0;scanY++;}
   }
