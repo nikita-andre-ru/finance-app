@@ -1773,10 +1773,19 @@ async function save(col,item){
   const {id,...data}=item;
   if(_isOnline){
     try{
-      await _sbUpsert(col,item.id,data);
+      // Check if exists
+      const rows=await sbFetch(`/rest/v1/fin_docs?col=eq.${encodeURIComponent(col)}&id=eq.${encodeURIComponent(item.id)}&select=col`);
+      if(rows&&rows.length){
+        await sbFetch(`/rest/v1/fin_docs?col=eq.${encodeURIComponent(col)}&id=eq.${encodeURIComponent(item.id)}`,'PATCH',{data});
+      }else{
+        await sbFetch('/rest/v1/fin_docs','POST',{col,id:item.id,data});
+      }
       _supabaseOk=true;_updateSyncStatus();
       return;
-    }catch(e){console.warn('direct save failed, queuing',e);}
+    }catch(e){
+      console.warn('direct save failed, queuing',e);
+      showToast('⚠️ Ошибка сохранения: '+e.message);
+    }
   }
   _enqueue({type:'set',col,id:item.id,data});
   _updateSyncStatus();
@@ -2484,7 +2493,6 @@ function renderAccounts(){
 async function fixHumoBalance(){
   const acc=S.accounts.find(a=>a.name==='TBC humo');
   if(!acc)return;
-  // initialBalance = target - delta of today's txs
   const since='2026-12-04';
   let delta=0;
   (S.transactions||[]).forEach(tx=>{
@@ -2499,9 +2507,24 @@ async function fixHumoBalance(){
   acc.initialBalance=100000-delta;
   acc.balanceSince=since;
   delete acc.balance;
-  await save('accounts',acc);
-  renderAccounts();renderDashboard();
-  alert(`✅ TBC humo исправлен: initialBalance=${acc.initialBalance}, calcBalance=${calcBalance(acc.id)}`);
+  // Direct upsert to Supabase to make sure it's saved
+  const {id,...data}=acc;
+  try{
+    const rows=await sbFetch(`/rest/v1/fin_docs?col=eq.accounts&id=eq.${encodeURIComponent(acc.id)}&select=col`);
+    if(rows&&rows.length){
+      await sbFetch(`/rest/v1/fin_docs?col=eq.accounts&id=eq.${encodeURIComponent(acc.id)}`,'PATCH',{data});
+    }else{
+      await sbFetch('/rest/v1/fin_docs','POST',{col:'accounts',id:acc.id,data});
+    }
+    // Also update in-memory and IDB
+    const i=S.accounts.findIndex(x=>x.id===acc.id);
+    if(i>=0)S.accounts[i]=acc;
+    try{await idbPut('docs',{...acc,_pk:'accounts::'+acc.id,_col:'accounts'});}catch(e){}
+    renderAccounts();renderDashboard();
+    alert(`✅ Сохранено в Supabase!\ninitialBalance=${acc.initialBalance}\ncalcBalance=${calcBalance(acc.id)}`);
+  }catch(e){
+    alert('❌ Ошибка сохранения в Supabase: '+e.message+'\nПопробуй ещё раз');
+  }
 }
 
 // ===== RATE CALCULATION (Excel RATE function equivalent) =====
