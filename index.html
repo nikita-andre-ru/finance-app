@@ -1777,11 +1777,11 @@ function fillTxAccSelect(){
   const accs=S.accounts;
   const el=document.getElementById('tr-tx-acc');
   if(el){
-    let opts=accs.map(a=>`<option value="${a.id}">${a.name} (${fmt(a.balance,a.currency||'RUB')})</option>`);
+    let opts=accs.map(a=>`<option value="${a.id}">${a.name} (${fmt(calcBalance(a.id),a.currency||'RUB')})</option>`);
     // Для дохода добавляем накопительные счета как получателей
     if(_trType==='income'){
       const savAccs=(S.assets||[]).filter(a=>a.assetType==='savings');
-      savAccs.forEach(a=>{const realAmt=(a.amount||0)+(a.topups||[]).reduce((s,t)=>s+(t.amount||0),0);opts.push(`<option value="asset:${a.id}">📈 ${a.name} (${fmt(realAmt,a.currency||'RUB')})</option>`);});
+      savAccs.forEach(a=>{opts.push(`<option value="asset:${a.id}">📈 ${a.name} (${fmt(calcBalance('asset:'+a.id),a.currency||'RUB')})</option>`);});
     }
     el.innerHTML=opts.join('')||'<option value="">Нет счетов</option>';
   }
@@ -1795,7 +1795,7 @@ function fillTxAccSelect(){
 function fillDebtAccSelect(){
   const accs=S.accounts;
   const el=document.getElementById('tr-debt-acc');
-  if(el)el.innerHTML=accs.map(a=>`<option value="${a.id}">${a.name} (${fmt(a.balance,a.currency||'RUB')})</option>`).join('')||'<option value="">Нет счетов</option>';
+  if(el)el.innerHTML=accs.map(a=>`<option value="${a.id}">${a.name} (${fmt(calcBalance(a.id),a.currency||'RUB')})</option>`).join('')||'<option value="">Нет счетов</option>';
 }
 function fillDebtTargetSelect(){
   const el=document.getElementById('tr-debt-target');
@@ -1974,8 +1974,8 @@ function fillAccSelects(ids,curFilter){
   const accs=curFilter?S.accounts.filter(a=>(a.currency||'RUB')===curFilter):S.accounts;
   const astAccs=(S.assets||[]).filter(a=>(a.assetType==='savings'||a.assetType==='deposit')&&(!curFilter||(a.currency||'RUB')===curFilter));
   const primary=getPrimary();
-  const accOpts=accs.map(a=>`<option value="${a.id}"${a.id===primary?.id?' selected':''}>${a.name} (${fmt(a.balance,a.currency||'RUB')})</option>`);
-  const astOpts=astAccs.map(a=>{const realAmt=(a.amount||0)+(a.topups||[]).reduce((s,t)=>s+(t.amount||0),0);return`<option value="asset:${a.id}">📦 ${a.name} (${fmt(realAmt,a.currency||'RUB')})</option>`;});
+  const accOpts=accs.map(a=>`<option value="${a.id}"${a.id===primary?.id?' selected':''}>${a.name} (${fmt(calcBalance(a.id),a.currency||'RUB')})</option>`);
+  const astOpts=astAccs.map(a=>`<option value="asset:${a.id}">📦 ${a.name} (${fmt(calcBalance('asset:'+a.id),a.currency||'RUB')})</option>`);
   const allOpts=[...accOpts,...astOpts];
   const opts=allOpts.length?allOpts.join(''):'<option value="">Нет счетов</option>';
   ids.forEach(id=>{const el=document.getElementById(id);if(el)el.innerHTML=opts;});
