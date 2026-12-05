@@ -1,7 +1,6 @@
 // Finance App Service Worker
-const CACHE_NAME = 'finance-v1';
+const CACHE_NAME = 'finance-20261205';
 const STATIC_ASSETS = [
-  './index.html',
   './manifest.json'
 ];
 
@@ -48,7 +47,21 @@ self.addEventListener('fetch', e => {
     return;
   }
 
-  // App files — cache first, network fallback
+  // index.html — network first (всегда свежая версия), кэш только при офлайн
+  if (url.pathname.endsWith('/') || url.pathname.endsWith('/index.html') || url.pathname.endsWith('finance-app/')) {
+    e.respondWith(
+      fetch(e.request).then(r => {
+        if (r && r.status === 200) {
+          const clone = r.clone();
+          caches.open(CACHE_NAME).then(c => c.put(e.request, clone));
+        }
+        return r;
+      }).catch(() => caches.match(e.request))
+    );
+    return;
+  }
+
+  // Остальные файлы — cache first, network fallback
   e.respondWith(
     caches.match(e.request).then(cached => {
       if (cached) return cached;
