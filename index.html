@@ -7702,11 +7702,34 @@ function renderDetailTxs(){
 
   el.innerHTML=txs.map(t=>{
     const isTransfer=t.type==='transfer';
-    const icon=isTransfer?'↔️':(t.type==='income'?'💚':CAT_MAP_ALL[t.cat]?.split(' ')[0]||'📦');
-    const color=isTransfer?'var(--blue)':(t.type==='income'?'var(--green)':'var(--red)');
-    const sign=isTransfer?'':(t.type==='income'?'+':'−');
-    const catLabel=isTransfer?'Перевод':(CAT_MAP_ALL[t.cat]||t.cat||'');
+    let icon,color,sign,amountStr;
     const cur=t.currency||'RUB';
+    if(isTransfer){
+      // Определяем направление относительно текущего счёта
+      const bareId=(kind==='asset'?'asset:'+id:id);
+      const fromId=t.accountId||'';
+      const isIncoming=(t.toAccountId===bareId||t.toAccountId===id||t.toAccountId==='asset:'+id);
+      const isOutgoing=(fromId===bareId||fromId===id||fromId==='asset:'+id);
+      if(isIncoming&&!isOutgoing){
+        // Пополнение — зелёный
+        icon='⬇️'; color='var(--green)'; sign='+';
+        amountStr=sign+fmt(t.toAmount||t.amount,t.toCurrency||cur);
+      } else if(isOutgoing&&!isIncoming){
+        // Списание — красный
+        icon='⬆️'; color='var(--red)'; sign='−';
+        amountStr=sign+fmt(t.amount,cur);
+      } else {
+        // Внутренний (на себя) — синий
+        icon='↔️'; color='var(--blue)'; sign='';
+        amountStr=fmt(t.amount,cur);
+      }
+    } else {
+      icon=t.type==='income'?'💚':(CAT_MAP_ALL[t.cat]?.split(' ')[0]||'📦');
+      color=t.type==='income'?'var(--green)':'var(--red)';
+      sign=t.type==='income'?'+':'−';
+      amountStr=sign+fmt(t.amount,cur);
+    }
+    const catLabel=isTransfer?'Перевод':(CAT_MAP_ALL[t.cat]||t.cat||'');
     return`<div class="txrow">
       <div style="font-size:17px">${icon}</div>
       <div style="flex:1;min-width:0">
@@ -7714,7 +7737,7 @@ function renderDetailTxs(){
         <div class="txcat">${catLabel}${catLabel?' · ':''}${fmtD(t.date)}</div>
       </div>
       <div style="text-align:right;flex-shrink:0">
-        <div style="font-weight:600;color:${color}">${sign}${fmt(t.amount,cur)}</div>
+        <div style="font-weight:600;color:${color}">${amountStr}</div>
       </div>
       <div style="display:flex;flex-direction:column;gap:2px;flex-shrink:0">
         <button class="ibtn" onclick="editTxFromDrawer('${t.id}')" title="Редактировать">✏️</button>
