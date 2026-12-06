@@ -2833,19 +2833,24 @@ function calcDepositAccrued(dep, asOf){
     // - Проценты за день D1 (пополнение) появляются только начиная со дня D2
     // - accruedStart = зафиксированная сумма накопленных процентов на момент trackFrom
     const accruedStart=dep.accruedStart||0;
-    const trackFrom=dep.trackFrom||dep.createdAt||today();
-    const trackDate=new Date(trackFrom); trackDate.setHours(0,0,0,0);
-    const asOf=new Date(asOfDate); asOf.setHours(0,0,0,0);
-    if(isNaN(trackDate)||trackDate>=asOf)return accruedStart;
+    // trackFromStr и asOfStr — строки YYYY-MM-DD, сравниваем строки чтобы избежать проблем UTC
+    const trackFromStr=dep.trackFrom||dep.createdAt||today();
+    const asOfStr=asOfDate.getFullYear()+'-'+String(asOfDate.getMonth()+1).padStart(2,'0')+'-'+String(asOfDate.getDate()).padStart(2,'0');
+    if(trackFromStr>=asOfStr)return accruedStart;
 
-    // Собираем все переводы на/с актива начиная с trackFrom (до asOf не включительно)
+    // Для цикла по дням нужны числовые значения
+    // Парсим как локальное время (добавляем T00:00 чтобы не было сдвига UTC)
+    const trackDate=new Date(trackFromStr+'T00:00:00');
+    const asOfDateLocal=new Date(asOfStr+'T00:00:00');
+
+    // Собираем все переводы на/с актива начиная с trackFrom (до asOf включительно для отката)
     const assetId=dep.id;
     const moves=[];
     (window.S?.transactions||[]).forEach(tx=>{
       if(tx.type!=='transfer')return;
-      const d=new Date(tx.date); d.setHours(0,0,0,0);
-      if(d<trackDate||d>asOf)return;
-      const dateKey=d.toISOString().slice(0,10);
+      // tx.date — строка YYYY-MM-DD или ISO, берём первые 10 символов
+      const dateKey=(tx.date||'').slice(0,10);
+      if(dateKey<trackFromStr||dateKey>asOfStr)return;
       // Снятие с накопительного
       if(tx.accountId===assetId||tx.accountId==='asset:'+assetId)
         moves.push({dateKey,delta:-(tx.amount||0)});
@@ -2870,12 +2875,12 @@ function calcDepositAccrued(dep, asOf){
 
     // Идём по дням и считаем проценты
     let interest=0;
-    const totalDays=Math.round((asOf-trackDate)/86400000); // days elapsed since trackFrom
+    const totalDays=Math.round((asOfDateLocal-trackDate)/86400000); // days elapsed since trackFrom
     let runBal=bal;
     const _dbgDays=[];
     for(let i=0;i<totalDays;i++){
       const dayDate=new Date(trackDate); dayDate.setDate(dayDate.getDate()+i);
-      const key=dayDate.toISOString().slice(0,10);
+      const key=dayDate.getFullYear()+'-'+String(dayDate.getMonth()+1).padStart(2,'0')+'-'+String(dayDate.getDate()).padStart(2,'0');
       // Минимальный остаток за день = баланс начало дня + снятия (снятия отрицательные)
       // Пополнения в этот день НЕ входят в минимум
       const minBal=Math.max(0, runBal+(dayWithdrawals[key]||0));
@@ -2887,7 +2892,7 @@ function calcDepositAccrued(dep, asOf){
     }
     // Дебаг — показываем один раз для накопительных счётов
     if(dep.subtype==='balance_min'&&dep.rate){
-      console.log('[calcDepositAccrued] id='+dep.id,'trackFrom='+trackFrom,'asOf='+asOf.toISOString().slice(0,10));
+      console.log('[calcDepositAccrued] id='+dep.id,'trackFrom='+trackFromStr,'asOf='+asOfStr);
       console.log('  calcBalance='+balBeforeRollback,'movesCount='+moves.length,'balAfterRollback='+bal,'totalDays='+totalDays);
       console.log('  moves:',JSON.stringify(moves));
       console.log('  days:',JSON.stringify(_dbgDays));
