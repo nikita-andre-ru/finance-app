@@ -2864,6 +2864,7 @@ function calcDepositAccrued(dep, asOf){
 
     // Восстанавливаем баланс на начало trackFrom: откатываем все движения от текущего баланса
     let bal=calcBalance('asset:'+dep.id);
+    const balBeforeRollback=bal;
     moves.forEach(mv=>{ bal-=mv.delta; });
     // bal = баланс в начале дня trackFrom (до любых движений в этот день)
 
@@ -2871,15 +2872,26 @@ function calcDepositAccrued(dep, asOf){
     let interest=0;
     const totalDays=Math.round((asOf-trackDate)/86400000); // days elapsed since trackFrom
     let runBal=bal;
+    const _dbgDays=[];
     for(let i=0;i<totalDays;i++){
       const dayDate=new Date(trackDate); dayDate.setDate(dayDate.getDate()+i);
       const key=dayDate.toISOString().slice(0,10);
       // Минимальный остаток за день = баланс начало дня + снятия (снятия отрицательные)
       // Пополнения в этот день НЕ входят в минимум
       const minBal=Math.max(0, runBal+(dayWithdrawals[key]||0));
-      interest+=minBal*r/365;
+      const dayInt=minBal*r/365;
+      interest+=dayInt;
+      _dbgDays.push({key,runBal,w:dayWithdrawals[key]||0,d:dayDeposits[key]||0,minBal,dayInt:Math.round(dayInt)});
       // После начисления применяем все движения дня к балансу
       runBal+=(dayDeposits[key]||0)+(dayWithdrawals[key]||0);
+    }
+    // Дебаг — показываем один раз для накопительных счётов
+    if(dep.subtype==='balance_min'&&dep.rate){
+      console.log('[calcDepositAccrued] id='+dep.id,'trackFrom='+trackFrom,'asOf='+asOf.toISOString().slice(0,10));
+      console.log('  calcBalance='+balBeforeRollback,'movesCount='+moves.length,'balAfterRollback='+bal,'totalDays='+totalDays);
+      console.log('  moves:',JSON.stringify(moves));
+      console.log('  days:',JSON.stringify(_dbgDays));
+      console.log('  accruedStart='+accruedStart,'interest='+Math.round(interest),'total='+Math.round(accruedStart+interest));
     }
 
     return Math.round(accruedStart+interest);
