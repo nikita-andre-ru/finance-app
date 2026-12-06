@@ -1440,7 +1440,9 @@ function calcBalance(id){
   let acc=isAsset?(S.assets||[]).find(x=>x.id===realId):(S.accounts||[]).find(x=>x.id===realId);
   if(!acc)return 0;
   // initialBalance is the balance at migration time (or at account creation)
-  const initBal=isAsset?(acc.initialAmount??acc.amount??0):(acc.initialBalance??acc.balance??0);
+  // For deposits: initialAmount = first tranche only; topups are stored separately and must be added
+  const topupsSum=isAsset&&acc.assetType==='deposit'?(acc.topups||[]).reduce((s,t)=>s+(t.amount||0),0):0;
+  const initBal=isAsset?(acc.initialAmount??acc.amount??0)+topupsSum:(acc.initialBalance??acc.balance??0);
   // Sum all transactions since migration date (or all if no migration date)
   const since=acc.balanceSince||null;
   let delta=0;
@@ -3090,18 +3092,9 @@ function renderAssets(){
     }
   }).join('');
   if(isManualAst)_initDnd(el,'assets');
-  // TEMP FIX: накопительный счёт — initialAmount записан неверно (после транзакции, а не до)
+  // Remove legacy fix button if present
   const _fixAstDiv=document.getElementById('ast-fix-btn');
   if(_fixAstDiv)_fixAstDiv.remove();
-  const _tbcNak=S.assets.find(a=>a.name==='ТВС накопительный 13%'||a.name.includes('накопительный'));
-  if(_tbcNak&&_tbcNak.initialAmount!==undefined&&Math.abs(calcBalance('asset:'+_tbcNak.id)-(_tbcNak.amount??0))>1000){
-    const _btn2=document.createElement('div');
-    _btn2.id='ast-fix-btn';
-    _btn2.style.cssText='margin:12px 0;padding:12px;background:var(--red-bg);border:1px solid var(--red-border);border-radius:var(--r);display:flex;align-items:center;justify-content:space-between;gap:10px';
-    _btn2.innerHTML=`<div style="font-size:13px;color:var(--red)">⚠️ ${_tbcNak.name}: initialAmount неверный (${_tbcNak.initialAmount} вместо ${_tbcNak.amount})</div>
-      <button class="btn btn-red" style="white-space:nowrap;font-size:12px;padding:6px 12px" onclick="fixSavingsInitAmount()">Исправить</button>`;
-    el.appendChild(_btn2);
-  }
   renderAssetsTotals();
 }
 
