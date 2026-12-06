@@ -2819,7 +2819,8 @@ function calcDepositAccrued(dep, asOf){
   const needsStart=subtype0!=='balance_min'&&subtype0!=='balance_avg';
   if(!dep.rate||(needsStart&&!dep.start))return dep.accruedStart||0;
   const r=dep.rate/100;
-  const asOfDate=new Date(asOf||today());
+  // asOfStr — строка YYYY-MM-DD из аргумента (today() уже локальная)
+  const asOfStr=(typeof asOf==='string'&&asOf.length>=10)?asOf.slice(0,10):today();
   const subtype=subtype0;
 
   // Для накопительного счёта: проценты на МИНИМАЛЬНЫЙ баланс за каждые сутки
@@ -2835,7 +2836,6 @@ function calcDepositAccrued(dep, asOf){
     const accruedStart=dep.accruedStart||0;
     // trackFromStr и asOfStr — строки YYYY-MM-DD, сравниваем строки чтобы избежать проблем UTC
     const trackFromStr=dep.trackFrom||dep.createdAt||today();
-    const asOfStr=asOfDate.getFullYear()+'-'+String(asOfDate.getMonth()+1).padStart(2,'0')+'-'+String(asOfDate.getDate()).padStart(2,'0');
     if(trackFromStr>=asOfStr)return accruedStart;
 
     // Для цикла по дням нужны числовые значения
@@ -2903,16 +2903,17 @@ function calcDepositAccrued(dep, asOf){
   }
 
   // Для обычных депозитов: считаем по каждому траншу
+  const _asOfDateFixed=new Date(asOfStr+'T00:00:00'); // локальное время
   const tranches=[{date:dep.start, amount:dep.amount||0}];
   (dep.topups||[]).forEach(t=>{ if(t.date&&t.amount>0) tranches.push({date:t.date,amount:t.amount}); });
 
   let totalAccrued=0;
   tranches.forEach(tr=>{
-    const trDate=new Date(tr.date);
-    if(trDate>=asOfDate)return;
+    const trDate=new Date((tr.date||'').slice(0,10)+'T00:00:00');
+    if(trDate>=_asOfDateFixed)return;
     // Банки считают проценты начиная со следующего дня после зачисления
     // (день зачисления не включается), поэтому daysHeld - 1
-    const daysRaw=Math.round((asOfDate-trDate)/86400000);
+    const daysRaw=Math.round((_asOfDateFixed-trDate)/86400000);
     const daysHeld=Math.max(0,daysRaw-1);
     if(daysHeld<=0)return;
     let interest=0;
