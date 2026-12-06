@@ -165,17 +165,30 @@ body{background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSy
 <!-- Синхронизация -->
 <div id="sync-status" onclick="_syncFromSupabase()" title="Статус синхронизации. Нажмите для ручной синхронизации" style="position:fixed;top:54px;left:12px;z-index:99;background:rgba(26,26,38,.92);border:1px solid var(--border2);border-radius:9px;padding:5px 10px;font-size:11px;color:var(--text2);backdrop-filter:blur(8px);cursor:pointer;">⏳ Загрузка</div>
 <!-- Курс ЦБ -->
-<div class="rate-badge" id="rate-badge" onclick="toggleRateEdit()" title="Нажмите для ручного курса">
-  <span id="rate-txt">...</span> <span id="rate-src" style="color:var(--text2)">загрузка</span>
+<div class="rate-badge" id="rate-badge" style="display:flex;align-items:center;gap:6px">
+  <span id="rate-txt" onclick="toggleRateEdit()" style="cursor:pointer" title="Нажмите для редактирования курса">...</span>
+  <span id="rate-src" onclick="toggleRateEdit()" style="color:var(--text2);cursor:pointer">загрузка</span>
+  <span onclick="hideRateBadge()" style="cursor:pointer;color:var(--text3);font-size:14px;line-height:1;padding:0 2px;margin-left:2px" title="Скрыть">✕</span>
 </div>
-<div id="rate-editor" style="display:none;position:fixed;top:82px;right:12px;z-index:99;background:var(--bg2);border:1px solid var(--border);border-radius:8px;padding:10px;font-size:12px;min-width:200px;">
-  <div style="color:var(--text2);margin-bottom:6px;font-size:12px">Курс сум за 1 ₽ (сейчас: <b style="color:var(--text)" id="rate-cur-val">—</b>):</div>
-  <div style="display:flex;gap:6px;align-items:center">
-    <input class="rate-edit" id="rate-custom-input" type="number" placeholder="147" oninput="applyCustomRate()">
-    <span style="color:var(--text2)">сум/₽</span>
+<div id="rate-editor" style="display:none;position:fixed;top:82px;right:12px;z-index:99;background:var(--bg2);border:1px solid var(--border);border-radius:8px;padding:12px;font-size:12px;min-width:220px;box-shadow:0 4px 16px rgba(0,0,0,.3)">
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+    <span style="font-weight:600;font-size:13px">Курс валют</span>
+    <span onclick="toggleRateEdit()" style="cursor:pointer;color:var(--text3);font-size:16px;line-height:1;padding:0 2px">✕</span>
   </div>
-  <div style="color:var(--text2);font-size:11px;margin-top:5px">ЦБ: <span id="rate-cbr-val">—</span></div>
-  <button class="btn btn-sm btn-ghost" style="margin-top:8px;width:100%" onclick="resetCustomRate()">↩ Сбросить на ЦБ</button>
+  <!-- Переключатель режима -->
+  <div style="display:flex;background:var(--bg3);border-radius:7px;padding:3px;gap:3px;margin-bottom:10px">
+    <button id="rate-mode-auto" onclick="setRateMode('auto')" style="flex:1;border:none;border-radius:5px;padding:5px 8px;font-size:11px;cursor:pointer;background:var(--accent);color:#fff;font-weight:600">🔄 Авто (ЦБ)</button>
+    <button id="rate-mode-manual" onclick="setRateMode('manual')" style="flex:1;border:none;border-radius:5px;padding:5px 8px;font-size:11px;cursor:pointer;background:transparent;color:var(--text2)">✏️ Вручную</button>
+  </div>
+  <!-- Поле ручного курса -->
+  <div id="rate-manual-block">
+    <div style="color:var(--text2);margin-bottom:5px;font-size:11px">Сум за 1 ₽ (сейчас: <b style="color:var(--text)" id="rate-cur-val">—</b>):</div>
+    <div style="display:flex;gap:6px;align-items:center">
+      <input class="rate-edit" id="rate-custom-input" type="number" placeholder="147" oninput="applyCustomRate()" style="flex:1">
+      <span style="color:var(--text2)">сум/₽</span>
+    </div>
+  </div>
+  <div style="color:var(--text3);font-size:11px;margin-top:8px">ЦБ: <span id="rate-cbr-val">—</span></div>
 </div>
 
 <!-- FAB -->
@@ -1335,10 +1348,41 @@ function applyFXToUI(){
   // Pre-fill input with current manual rate if set
   const rci=document.getElementById('rate-custom-input');
   if(rci&&FX.customRate)rci.value=FX.customRate;
+  _updateRateModeUI();
 }
 function toggleRateEdit(){
   const ed=document.getElementById('rate-editor');
-  if(ed)ed.style.display=ed.style.display==='none'?'':'none';
+  if(!ed)return;
+  const isHidden=ed.style.display==='none';
+  ed.style.display=isHidden?'':'none';
+  if(isHidden)_updateRateModeUI();
+}
+function hideRateBadge(){
+  const badge=document.getElementById('rate-badge');
+  if(badge)badge.style.display='none';
+  // Show again after 10 minutes or on next page load
+  setTimeout(()=>{if(badge)badge.style.display='flex';},10*60*1000);
+}
+function _updateRateModeUI(){
+  const isManual=!!FX.manualRates;
+  const btnAuto=document.getElementById('rate-mode-auto');
+  const btnManual=document.getElementById('rate-mode-manual');
+  const manualBlock=document.getElementById('rate-manual-block');
+  if(btnAuto){btnAuto.style.background=isManual?'transparent':'var(--accent)';btnAuto.style.color=isManual?'var(--text2)':'#fff';btnAuto.style.fontWeight=isManual?'400':'600';}
+  if(btnManual){btnManual.style.background=isManual?'var(--accent)':'transparent';btnManual.style.color=isManual?'#fff':'var(--text2)';btnManual.style.fontWeight=isManual?'600':'400';}
+  if(manualBlock)manualBlock.style.display=isManual?'':'none';
+}
+async function setRateMode(mode){
+  if(mode==='auto'){
+    await resetCustomRate();
+  } else {
+    FX.manualRates=1;
+    if(!FX.customRate)FX.customRate=Math.round(FX.RUB_UZS)||147;
+    const inp=document.getElementById('rate-custom-input');
+    if(inp)inp.value=FX.customRate;
+    applyFXToUI();
+  }
+  _updateRateModeUI();
 }
 async function applyCustomRate(){
   const v=+document.getElementById('rate-custom-input').value;
