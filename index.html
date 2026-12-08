@@ -3977,14 +3977,13 @@ async function renderCredits(){
     // Фактическая ставка из графика: totalInterest / totalPrincipal / months * 12 * 100
     let actualRate=0;
     const sched=_creditSchedules&&_creditSchedules[c.id];
-    if(sched&&sched.length>0){
+    if(sched&&sched.length>0&&c.amount>0){
       const totalInterest=sched.reduce((s,r)=>s+(r.interest||0),0);
-      const totalPrincipal=sched.reduce((s,r)=>s+(r.principal||0),0);
       const months=sched.filter(r=>(r.amount||0)>0).length||sched.length;
-      if(totalPrincipal>0&&totalInterest>0&&months>0){
-        // Простой расчёт: (переплата / сумма) / срок_лет * 100
+      if(totalInterest>0&&months>0){
+        // Фактическая ставка: (переплата / первоначальная сумма) / срок_лет * 100
         const years=months/12;
-        actualRate=Math.round(totalInterest/totalPrincipal/years*100*10)/10;
+        actualRate=Math.round(totalInterest/c.amount/years*100*10)/10;
       }
     }
     const pct=c.amount?Math.min(100,Math.round((1-c.balance/c.amount)*100)):0;
@@ -7476,22 +7475,14 @@ async function renderCreditSchedule(){
 
   const future=rows.filter(r=>!r.isPast);
   const past=rows.filter(r=>r.isPast);
-  // Суммы по всему графику
-  const allInterest=rows.reduce((s,r)=>s+(r.interest||0),0);
-  const allPrincipal=rows.reduce((s,r)=>s+(r.principal||0),0);
-  const allTotal=rows.reduce((s,r)=>s+(r.amount||r.total||r.pmt||0),0);
-  // Суммы по будущим платежам
-  const futureInterest=future.reduce((s,r)=>s+(r.interest||0),0);
-  const futurePrincipal=future.reduce((s,r)=>s+(r.principal||0),0);
-  const futureTotal=future.reduce((s,r)=>s+(r.amount||r.total||r.pmt||0),0);
-  // Первоначальный долг = всего ОД по графику (или c.amount)
-  const origDebt=allPrincipal>0?allPrincipal:(c.amount||0);
-  // Остаток долга = ОД по будущим платежам (или c.balance)
-  const remainDebt=futurePrincipal>0?futurePrincipal:(c.balance||0);
-  // Переплата = проценты по всему сроку
-  const totalOverpay=allInterest>0?allInterest:(allTotal-origDebt);
-  // Всего будет выплачено
-  const totalPay=allTotal>0?allTotal:(origDebt+totalOverpay);
+  // Первоначальный долг — берём из карточки кредита (c.amount), это исходная сумма договора
+  const origDebt=c.amount||0;
+  // Остаток долга — берём из карточки кредита (c.balance), это текущий остаток
+  const remainDebt=c.balance||0;
+  // Переплата = сумма всех процентов по ВСЕМУ графику (прошлые + будущие)
+  const totalOverpay=rows.reduce((s,r)=>s+(r.interest||0),0);
+  // Всего будет выплачено по всему графику
+  const totalPay=rows.reduce((s,r)=>s+(r.amount||r.total||r.pmt||0),0);
 
   const fmtDate=s=>{if(!s)return'';const[y,m,d]=s.split('-');return`${d}.${m}.${y}`;};
 
