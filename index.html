@@ -5381,7 +5381,8 @@ function renderDonut(){
 
   // Цвета для категорий
   const DONUT_COLORS=['#6366f1','#f87171','#34d399','#fbbf24','#60a5fa','#a78bfa','#fb923c','#38bdf8','#4ade80','#f472b6','#facc15','#2dd4bf'];
-  const catList=[...allCatKeys];
+  // Сортируем по убыванию суммы (факт + план)
+  const catList=[...allCatKeys].sort((a,b)=>((realCats[b]||0)+(planCats[b]||0))-((realCats[a]||0)+(planCats[a]||0)));
   const colorMap={};
   catList.forEach((k,i)=>colorMap[k]=DONUT_COLORS[i%DONUT_COLORS.length]);
 
@@ -5465,7 +5466,7 @@ function renderDonut(){
         ${isMixed?`<text x="${CX}" y="${CY+9}" text-anchor="middle" font-size="8" fill="var(--text3)">всего</text>`:''}
       </svg>
     </div>
-    <div style="flex:1;min-width:0;padding-top:4px;max-height:160px;overflow-y:auto">${legendItems}</div>
+    <div style="flex:1;min-width:0;padding-top:4px">${legendItems}</div>
   </div>`;
 }
 
