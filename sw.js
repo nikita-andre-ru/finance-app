@@ -1,5 +1,5 @@
 // Finance App Service Worker
-const CACHE_NAME = 'finance-20261206';
+const CACHE_NAME = 'finance-20261208';
 const STATIC_ASSETS = [
   './manifest.json'
 ];
@@ -74,6 +74,11 @@ self.addEventListener('fetch', e => {
       }).catch(() => caches.match('./index.html'));
     })
   );
+});
+
+// Обработка команды обновления от баннера
+self.addEventListener('message', e => {
+  if(e.data && e.data.type === 'SKIP_WAITING') self.skipWaiting();
 });
 
 // Background sync — flush pending writes when connection restored

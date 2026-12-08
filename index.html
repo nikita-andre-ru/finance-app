@@ -640,7 +640,7 @@ body{background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSy
       </div>
       <div style="display:flex;justify-content:space-between;align-items:center">
         <span style="color:var(--text2)">Версия:</span>
-        <span style="color:var(--text2)">2026-12-06c</span>
+        <span style="color:var(--text2)">2026-12-08</span>
       </div>
     </div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">
@@ -7863,7 +7863,32 @@ setInterval(async()=>{
 if('serviceWorker' in navigator){
   navigator.serviceWorker.register('sw.js').then(reg=>{
     console.log('SW registered',reg.scope);
+    // Слушаем появление нового SW (обновление приложения)
+    reg.addEventListener('updatefound',()=>{
+      const newSW=reg.installing;
+      if(!newSW)return;
+      newSW.addEventListener('statechange',()=>{
+        if(newSW.state==='installed'&&navigator.serviceWorker.controller){
+          // Новая версия установлена — показываем баннер
+          _showUpdateBanner();
+        }
+      });
+    });
   }).catch(e=>console.warn('SW reg failed',e));
+
+  // Если SW взял контроль (после skipWaiting) — перезагружаем
+  navigator.serviceWorker.addEventListener('controllerchange',()=>{
+    window.location.reload();
+  });
+}
+
+function _showUpdateBanner(){
+  if(document.getElementById('update-banner'))return;
+  const b=document.createElement('div');
+  b.id='update-banner';
+  b.style.cssText='position:fixed;bottom:70px;left:50%;transform:translateX(-50%);z-index:9999;background:var(--accent);color:#fff;border-radius:12px;padding:12px 20px;display:flex;align-items:center;gap:12px;box-shadow:0 4px 20px rgba(0,0,0,.4);font-size:14px;white-space:nowrap';
+  b.innerHTML=`<span>🆕 Доступно обновление</span><button onclick="navigator.serviceWorker.getRegistrations().then(r=>r.forEach(x=>x.waiting&&x.waiting.postMessage({type:'SKIP_WAITING'})))" style="background:rgba(255,255,255,.25);border:none;color:#fff;padding:6px 14px;border-radius:8px;font-size:13px;font-weight:600;cursor:pointer">Обновить</button><span onclick="this.parentElement.remove()" style="cursor:pointer;opacity:.7;font-size:16px">✕</span>`;
+  document.body.appendChild(b);
 }
 </script>
 
