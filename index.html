@@ -18,7 +18,7 @@
   --green:#34d399;--green-bg:rgba(52,211,153,.1);--green-border:rgba(52,211,153,.2);
   --red:#f87171;--red-bg:rgba(248,113,113,.1);--red-border:rgba(248,113,113,.2);
   --blue:#60a5fa;--blue-bg:rgba(96,165,250,.1);--blue-border:rgba(96,165,250,.2);
-  --yellow:#fbbf24;--yellow-bg:rgba(251,191,36,.1);--yellow-border:rgba(251,191,36,.2);
+  --yellow:#fbbf24;--yellow-bg:rgba(251,191,36,.1);--yellow-border:rgba(251,191,36,.2);--orange:#f97316;--orange-bg:rgba(249,115,22,.1);--orange-border:rgba(249,115,22,.25);
   --purple:#a78bfa;--purple-bg:rgba(167,139,250,.1);--purple-border:rgba(167,139,250,.2);
   --accent:#6366f1;--accent2:#818cf8;--accent-bg:rgba(99,102,241,.15);--accent-glow:rgba(99,102,241,.4);
   --r:14px;--r2:10px;
@@ -3974,36 +3974,36 @@ async function renderCredits(){
         if(!calcRate&&c.balance>0&&c.payment*n>c.balance){calcRate=calcAnnuityRate(c.balance,c.payment,n)||0;}
       }
     }
-    // Фактическая ставка из графика (если есть данные principal/interest)
+    // Фактическая ставка из графика: totalInterest / totalPrincipal / months * 12 * 100
     let actualRate=0;
     const sched=_creditSchedules&&_creditSchedules[c.id];
     if(sched&&sched.length>0){
       const totalInterest=sched.reduce((s,r)=>s+(r.interest||0),0);
       const totalPrincipal=sched.reduce((s,r)=>s+(r.principal||0),0);
-      if(totalPrincipal>0&&totalInterest>0){
-        const months=sched.filter(r=>(r.amount||0)>0).length||sched.length;
-        // Annuity rate from first payment amount and total principal
-        const firstPmt=sched.find(r=>(r.amount||0)>0);
-        if(firstPmt){
-          const pv=totalPrincipal;
-          const pmt=firstPmt.amount||firstPmt.total||0;
-          actualRate=Math.round((calcAnnuityRate(pv,pmt,months)||0)*12*100*10)/10;
-        }
+      const months=sched.filter(r=>(r.amount||0)>0).length||sched.length;
+      if(totalPrincipal>0&&totalInterest>0&&months>0){
+        // Простой расчёт: (переплата / сумма) / срок_лет * 100
+        const years=months/12;
+        actualRate=Math.round(totalInterest/totalPrincipal/years*100*10)/10;
       }
     }
-    const displayRate=contractRate||calcRate;
     const pct=c.amount?Math.min(100,Math.round((1-c.balance/c.amount)*100)):0;
-    // Build rate badges
+    // Rate badges: договорная ставка + фактическая (только если нет договорной — берём факт. как основную)
     let rateBadges='';
     if(contractRate){
+      // Есть ставка по договору — показываем её одну (красный)
       rateBadges+=`<span class="b b-red" title="Ставка по договору">${contractRate}%</span>`;
+      // Если фактическая существенно отличается — показываем тоже
+      if(actualRate>0&&Math.abs(actualRate-contractRate)>0.5){
+        rateBadges+=`<span class="b b-orange" title="Фактическая ставка (переплата/сумма/срок)" style="margin-left:4px">${actualRate}% <span style="opacity:.6;font-size:9px">факт.</span></span>`;
+      }
+    } else if(actualRate>0){
+      // Нет договорной — показываем фактическую как основную
+      rateBadges+=`<span class="b b-orange" title="Фактическая ставка (рассчитана по графику)">${actualRate}%</span>`;
     } else if(calcRate){
       rateBadges+=`<span class="b b-red" title="Расчётная ставка">${calcRate}% <span style="opacity:.6;font-size:9px">расч.</span></span>`;
     } else {
       rateBadges+=`<span class="b b-yellow">ставка?</span>`;
-    }
-    if(actualRate&&Math.abs(actualRate-(contractRate||calcRate))>0.1){
-      rateBadges+=`<span class="b b-orange" title="Фактическая ставка (ПСК)" style="margin-left:4px">${actualRate}% <span style="opacity:.6;font-size:9px">факт.</span></span>`;
     }
     return`<div class="item" onclick="openDetailDrawer('credit','${c.id}')" style="cursor:pointer">
       <div class="ii" style="background:#1f1535">${ico[c.type]||'🏦'}</div>
@@ -7476,8 +7476,22 @@ async function renderCreditSchedule(){
 
   const future=rows.filter(r=>!r.isPast);
   const past=rows.filter(r=>r.isPast);
-  const totalInterest=future.reduce((s,r)=>s+r.interest,0);
-  const totalPrincipal=future.reduce((s,r)=>s+r.principal,0);
+  // Суммы по всему графику
+  const allInterest=rows.reduce((s,r)=>s+(r.interest||0),0);
+  const allPrincipal=rows.reduce((s,r)=>s+(r.principal||0),0);
+  const allTotal=rows.reduce((s,r)=>s+(r.amount||r.total||r.pmt||0),0);
+  // Суммы по будущим платежам
+  const futureInterest=future.reduce((s,r)=>s+(r.interest||0),0);
+  const futurePrincipal=future.reduce((s,r)=>s+(r.principal||0),0);
+  const futureTotal=future.reduce((s,r)=>s+(r.amount||r.total||r.pmt||0),0);
+  // Первоначальный долг = всего ОД по графику (или c.amount)
+  const origDebt=allPrincipal>0?allPrincipal:(c.amount||0);
+  // Остаток долга = ОД по будущим платежам (или c.balance)
+  const remainDebt=futurePrincipal>0?futurePrincipal:(c.balance||0);
+  // Переплата = проценты по всему сроку
+  const totalOverpay=allInterest>0?allInterest:(allTotal-origDebt);
+  // Всего будет выплачено
+  const totalPay=allTotal>0?allTotal:(origDebt+totalOverpay);
 
   const fmtDate=s=>{if(!s)return'';const[y,m,d]=s.split('-');return`${d}.${m}.${y}`;};
 
@@ -7485,10 +7499,11 @@ async function renderCreditSchedule(){
     ${isOfficial
       ? `<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px"><span style="font-size:11px;color:var(--green)">✅ Официальный график банка</span><button class="ibtn" style="font-size:11px" onclick="openSchedImport('${c.id}')">Обновить</button></div>`
       : addSchedBtn}
-    <div style="background:var(--bg3);border:1px solid var(--border);border-radius:10px;padding:12px;margin-bottom:12px;display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px">
-      <div><div style="font-size:10px;color:var(--text2)">Осталось</div><div style="font-size:15px;font-weight:700">${future.length} пл.</div></div>
-      <div><div style="font-size:10px;color:var(--text2)">Переплата %%</div><div style="font-size:15px;font-weight:700;color:var(--red)">${fmt(Math.round(totalInterest),cur)}</div></div>
-      <div><div style="font-size:10px;color:var(--text2)">Всего выплат</div><div style="font-size:15px;font-weight:700">${fmt(Math.round(totalPrincipal+totalInterest),cur)}</div></div>
+    <div style="background:var(--bg3);border:1px solid var(--border);border-radius:10px;padding:12px;margin-bottom:12px;display:grid;grid-template-columns:1fr 1fr;gap:10px">
+      <div><div style="font-size:10px;color:var(--text2)">Первоначальный долг</div><div style="font-size:14px;font-weight:700">${fmt(Math.round(origDebt),cur)}</div></div>
+      <div><div style="font-size:10px;color:var(--text2)">Остаток долга</div><div style="font-size:14px;font-weight:700;color:var(--red)">${fmt(Math.round(remainDebt),cur)}</div></div>
+      <div><div style="font-size:10px;color:var(--text2)">Всего будет выплачено</div><div style="font-size:14px;font-weight:700">${fmt(Math.round(totalPay),cur)}</div></div>
+      <div><div style="font-size:10px;color:var(--text2)">Переплата (%%)</div><div style="font-size:14px;font-weight:700;color:var(--orange,#f97316)">${fmt(Math.round(totalOverpay),cur)}</div></div>
     </div>
     ${rows.map(row=>`
       <div class="item" style="${row.isNext?'background:rgba(99,102,241,.08);border-radius:8px;margin:0 -4px;padding:12px 4px;':''}${row.isPast?'opacity:.45;':''}">
