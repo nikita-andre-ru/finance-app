@@ -3987,18 +3987,18 @@ async function renderCredits(){
       }
     }
     const pct=c.amount?Math.min(100,Math.round((1-c.balance/c.amount)*100)):0;
-    // Rate badges: договорная ставка + фактическая (только если нет договорной — берём факт. как основную)
+    // Rate badges: номинальная (по договору) + фактическая
     let rateBadges='';
     if(contractRate){
-      // Есть ставка по договору — показываем её одну (красный)
-      rateBadges+=`<span class="b b-red" title="Ставка по договору">${contractRate}%</span>`;
-      // Если фактическая существенно отличается — показываем тоже
-      if(actualRate>0&&Math.abs(actualRate-contractRate)>0.5){
-        rateBadges+=`<span class="b b-orange" title="Фактическая ставка (переплата/сумма/срок)" style="margin-left:4px">${actualRate}% <span style="opacity:.6;font-size:9px">факт.</span></span>`;
+      // Номинальная ставка (красный)
+      rateBadges+=`<span class="b b-red" title="Номинальная ставка по договору">${contractRate}% <span style="opacity:.6;font-size:9px">ном.</span></span>`;
+      // Фактическая ставка (оранжевый) — всегда показываем если есть
+      if(actualRate>0){
+        rateBadges+=`<span class="b b-orange" title="Фактическая ставка (переплата / сумма / срок)" style="margin-left:4px">${actualRate}% <span style="opacity:.6;font-size:9px">факт.</span></span>`;
       }
     } else if(actualRate>0){
-      // Нет договорной — показываем фактическую как основную
-      rateBadges+=`<span class="b b-orange" title="Фактическая ставка (рассчитана по графику)">${actualRate}%</span>`;
+      // Нет номинальной — только фактическая
+      rateBadges+=`<span class="b b-orange" title="Фактическая ставка (рассчитана по графику)">${actualRate}% <span style="opacity:.6;font-size:9px">факт.</span></span>`;
     } else if(calcRate){
       rateBadges+=`<span class="b b-red" title="Расчётная ставка">${calcRate}% <span style="opacity:.6;font-size:9px">расч.</span></span>`;
     } else {
