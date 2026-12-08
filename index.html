@@ -7361,11 +7361,10 @@ async function renderCreditSchedule(){
   // Пробуем загрузить официальный график из базы
   let officialRows=null;
   try{
-    const snap=await db.collection('credit_schedule').doc(c.id).get();
-    if(snap&&snap.exists!==false&&snap.data){
-      const data=snap.data();
-      if(data&&data.rows&&data.rows.length) officialRows=data.rows;
-      else if(data&&data.payments&&data.payments.length) officialRows=data.payments;
+    const data=await sbGet('credit_schedule',c.id);
+    if(data){
+      if(data.rows&&data.rows.length) officialRows=data.rows;
+      else if(data.payments&&data.payments.length) officialRows=data.payments;
     }
   }catch(e){}
 
@@ -7751,7 +7750,7 @@ async function saveSchedImport(creditId){
   if(c)payments=_applyBalances(payments,c.balance);
 
   try{
-    await db.collection('credit_schedule').doc(creditId).set({creditId,source:'pdf',payments,updatedAt:new Date().toISOString()});
+    await sbSet('credit_schedule',creditId,{creditId,source:'pdf',payments,updatedAt:new Date().toISOString()});
     document.getElementById('sched-import-modal').style.display='none';
     window._schedParsed=null;
     showToast(`График сохранён: ${payments.length} платежей ✅`);
