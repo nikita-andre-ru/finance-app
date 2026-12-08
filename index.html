@@ -657,7 +657,7 @@ body{background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSy
       </div>
       <div style="display:flex;justify-content:space-between;align-items:center">
         <span style="color:var(--text2)">Версия:</span>
-        <span style="color:var(--text2)">2026-12-08</span>
+        <span style="color:var(--text2)">1.4.0</span>
       </div>
     </div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">
@@ -5111,9 +5111,6 @@ function renderAnalyticsPeriod(){
   const savingsRUB=liquidSavs.reduce((s,a)=>s+toRUB(calcBalance('asset:'+a.id),a.currency||'RUB'),0);
 
   // Свободно сейчас = текущий реальный баланс всех счетов
-  console.log('[АНАЛИЗ] liquidAccs2:', liquidAccs2.map(a=>({name:a.name,type:a.type,bal:calcBalance(a.id),cur:a.currency||'RUB'})));
-  console.log('[АНАЛИЗ] liquidSavs:', liquidSavs.map(a=>({name:a.name,type:a.assetType,bal:calcBalance('asset:'+a.id),cur:a.currency||'RUB'})));
-  console.log('[АНАЛИЗ] currentBalanceRUB:', currentBalanceRUB);
   const freeNow=currentBalanceRUB;
   // Останется = текущий баланс + плановые доходы − обязательные платежи
   const afterOblig=freeNow+planIncRUB-totalOblig;
@@ -5432,14 +5429,37 @@ function renderDonut(){
 
   // Цвета для категорий
   const DONUT_COLORS=['#6366f1','#f87171','#34d399','#fbbf24','#60a5fa','#a78bfa','#fb923c','#38bdf8','#4ade80','#f472b6','#facc15','#2dd4bf'];
-  // Сортируем по убыванию суммы (факт + план)
-  const catList=[...allCatKeys].sort((a,b)=>((realCats[b]||0)+(planCats[b]||0))-((realCats[a]||0)+(planCats[a]||0)));
-  const colorMap={};
-  catList.forEach((k,i)=>colorMap[k]=DONUT_COLORS[i%DONUT_COLORS.length]);
 
   const totalReal=Object.values(realCats).reduce((s,v)=>s+v,0);
   const totalPlan=Object.values(planCats).reduce((s,v)=>s+v,0);
   const grandTotal=totalReal+totalPlan;
+
+  // Сортируем по убыванию суммы (факт + план)
+  let catList=[...allCatKeys].sort((a,b)=>((realCats[b]||0)+(planCats[b]||0))-((realCats[a]||0)+(planCats[a]||0)));
+
+  // Объединяем категории < 3% в "Остальные"
+  const OTHER_KEY='__other__';
+  const mainCats=[];
+  const otherReal={[OTHER_KEY]:0};
+  const otherPlan={[OTHER_KEY]:0};
+  catList.forEach(k=>{
+    const pct=((realCats[k]||0)+(planCats[k]||0))/grandTotal*100;
+    if(pct>=3){
+      mainCats.push(k);
+    } else {
+      otherReal[OTHER_KEY]+=(realCats[k]||0);
+      otherPlan[OTHER_KEY]+=(planCats[k]||0);
+    }
+  });
+  catList=mainCats;
+  if(otherReal[OTHER_KEY]+otherPlan[OTHER_KEY]>0){
+    catList.push(OTHER_KEY);
+    realCats[OTHER_KEY]=otherReal[OTHER_KEY];
+    planCats[OTHER_KEY]=otherPlan[OTHER_KEY];
+  }
+
+  const colorMap={};
+  catList.forEach((k,i)=>colorMap[k]=k===OTHER_KEY?'#555570':DONUT_COLORS[i%DONUT_COLORS.length]);
 
   // Строим сегменты бублика
   // Каждая категория = 2 дуги: реальная (яркая) + плановая (блёклая)
@@ -5484,7 +5504,7 @@ function renderDonut(){
     const p=planCats[k]||0;
     const total=r+p;
     if(total===0)return'';
-    const label=k==='__unknown__'?'❓ Без кат.':(CAT_MAP_ALL[k]||k);
+    const label=k==='__other__'?'➕ Остальные':k==='__unknown__'?'❓ Без кат.':(CAT_MAP_ALL[k]||k);
     const pct=Math.round(total/grandTotal*100);
     const color=colorMap[k];
     let valStr=fmt(Math.round(total),'RUB');
@@ -7043,9 +7063,6 @@ function renderDashboard(){
   const liquidSavUZS=liquidSavs.filter(a=>(a.currency||'RUB')==='UZS').reduce((s,a)=>s+calcBalance('asset:'+a.id),0);
   const liquidUZS=liquidAccUZS+liquidSavUZS;
   const liqEl=document.getElementById('d-liquid');
-  console.log('[ГЛАВНЫЙ] liquidAccs:', liquidAccs.map(a=>({name:a.name,type:a.type,bal:calcBalance(a.id),cur:a.currency||'RUB'})));
-  console.log('[ГЛАВНЫЙ] liquidSavs:', liquidSavs.map(a=>({name:a.name,type:a.assetType,bal:calcBalance('asset:'+a.id),cur:a.currency||'RUB'})));
-  console.log('[ГЛАВНЫЙ] total RUB:', liquidAccRUB+liquidSavRUB);
   liqEl.textContent=fmt(liquidAccRUB+liquidSavRUB,'RUB');
   // Show UZS below if any
   let liqUzsEl=document.getElementById('d-liquid-uzs');
