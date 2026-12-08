@@ -5104,7 +5104,7 @@ function renderAnalyticsPeriod(){
 
   // Текущий баланс всех ликвидных счетов + накопительных
   const isFuturePeriod=fromD>todayD;
-  const liquidAccs2=(S.accounts||[]).filter(a=>a.type==='debit'||a.type==='cash'||!a.type||a.type==='Дебетовая карта'||a.type==='Наличные');
+  const liquidAccs2=(S.accounts||[]).filter(a=>a.type==='Наличные'||a.type==='Дебетовая карта');
   const liquidSavs=(S.assets||[]).filter(a=>a.assetType==='savings'||a.assetType==='deposit');
   const currentBalanceRUB=liquidAccs2.reduce((s,a)=>s+toRUB(calcBalance(a.id),a.currency||'RUB'),0)
     +liquidSavs.reduce((s,a)=>s+toRUB(calcBalance('asset:'+a.id),a.currency||'RUB'),0);
@@ -6189,7 +6189,7 @@ function renderForecast(){
   const isFromToday=todayStr===realTodayStr;
 
   // --- Текущий ликвидный баланс (реальный, сейчас) ---
-  const liquidAccs=S.accounts.filter(a=>a.type==='debit'||a.type==='cash'||!a.type||a.type==='Дебетовая карта'||a.type==='Наличные');
+  const liquidAccs=S.accounts.filter(a=>a.type==='Наличные'||a.type==='Дебетовая карта');
   const liquidSavs=(S.assets||[]).filter(a=>a.assetType==='savings'||a.assetType==='deposit');
   const liquidNow=liquidAccs.reduce((s,a)=>s+toRUB(calcBalance(a.id),a.currency||'RUB'),0)
                  +liquidSavs.reduce((s,a)=>s+toRUB(calcBalance('asset:'+a.id),a.currency||'RUB'),0);
