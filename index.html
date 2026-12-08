@@ -41,14 +41,17 @@ body{background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSy
 .fab-btn{width:44px;height:44px;border-radius:50%;border:none;cursor:pointer;font-size:18px;display:flex;align-items:center;justify-content:center;}
 .page{display:none;padding:16px;max-width:720px;margin:0 auto;}
 .page.active{display:block;}
-.page.slide-in-left{animation:slideInLeft .28s cubic-bezier(.25,.46,.45,.94) both;}
-.page.slide-in-right{animation:slideInRight .28s cubic-bezier(.25,.46,.45,.94) both;}
-.page.slide-out-left{animation:slideOutLeft .28s cubic-bezier(.25,.46,.45,.94) both;}
-.page.slide-out-right{animation:slideOutRight .28s cubic-bezier(.25,.46,.45,.94) both;}
-@keyframes slideInLeft{from{opacity:0;transform:translateX(48px)}to{opacity:1;transform:translateX(0)}}
-@keyframes slideInRight{from{opacity:0;transform:translateX(-48px)}to{opacity:1;transform:translateX(0)}}
-@keyframes slideOutLeft{from{opacity:1;transform:translateX(0)}to{opacity:0;transform:translateX(-48px)}}
-@keyframes slideOutRight{from{opacity:1;transform:translateX(0)}to{opacity:0;transform:translateX(48px)}}
+/* Анимация переходов */
+.page-anim-wrap{position:fixed;top:0;left:0;right:0;bottom:0;overflow:hidden;pointer-events:none;z-index:200;padding-top:50px;}
+.page-anim-prev,.page-anim-next{position:absolute;top:50px;left:0;right:0;bottom:0;overflow-y:auto;padding:16px;background:var(--bg);will-change:transform;backface-visibility:hidden;}
+.page-anim-prev{animation:pagePrevOut .32s cubic-bezier(.4,0,.2,1) forwards;}
+.page-anim-next{animation:pageNextIn .32s cubic-bezier(.4,0,.2,1) forwards;}
+.page-anim-prev.rev{animation:pagePrevOutRev .32s cubic-bezier(.4,0,.2,1) forwards;}
+.page-anim-next.rev{animation:pageNextInRev .32s cubic-bezier(.4,0,.2,1) forwards;}
+@keyframes pagePrevOut{from{transform:translateX(0)}to{transform:translateX(-30%)}}
+@keyframes pageNextIn{from{transform:translateX(100%)}to{transform:translateX(0)}}
+@keyframes pagePrevOutRev{from{transform:translateX(0)}to{transform:translateX(100%)}}
+@keyframes pageNextInRev{from{transform:translateX(-30%)}to{transform:translateX(0)}}
 .card{background:var(--bg2);border:1px solid var(--border);border-radius:var(--r);padding:18px;margin-bottom:14px;position:relative;overflow:hidden;}
 .card::before{content:'';position:absolute;top:0;left:0;right:0;height:1px;background:linear-gradient(90deg,transparent,rgba(255,255,255,.05),transparent);}
 .card-title{font-size:11px;font-weight:700;color:var(--text2);text-transform:uppercase;letter-spacing:.8px;margin-bottom:14px;}
@@ -1736,59 +1739,64 @@ function monthsBetween(a,b){
 
 // ===== NAV =====
 const _PAGE_ORDER=['dashboard','accounts','assets','debts','payments','budget','analytics','forecast','reconcile','settings'];
+let _pageAnimating=false;
 function goPage(name,btn,dir){
-  // dir: 'left' (вперёд), 'right' (назад), undefined (без анимации)
   const prev=document.querySelector('.page.active');
   const next=document.getElementById('page-'+name);
-  if(!next||prev===next)return;
+  if(!next||prev===next||_pageAnimating)return;
 
-  // Убираем старые анимации
-  const animClasses=['slide-in-left','slide-in-right','slide-out-left','slide-out-right'];
-
-  if(dir&&prev){
-    // Определяем анимации
-    const outClass=dir==='left'?'slide-out-left':'slide-out-right';
-    const inClass=dir==='left'?'slide-in-left':'slide-in-right';
-    // Показываем обе страницы одновременно для анимации
-    prev.style.position='fixed';prev.style.width='100%';prev.style.top='0';prev.style.left='0';prev.style.paddingTop='60px';prev.style.zIndex='1';
-    animClasses.forEach(c=>{prev.classList.remove(c);next.classList.remove(c);});
-    prev.classList.add(outClass);
-    next.style.position='';
-    next.classList.add('active');
-    next.classList.add(inClass);
-    // Убираем уходящую страницу после анимации
-    const cleanup=()=>{
-      prev.classList.remove('active');
-      prev.classList.remove(outClass);
-      prev.style.position='';prev.style.width='';prev.style.top='';prev.style.left='';prev.style.paddingTop='';prev.style.zIndex='';
-      next.classList.remove(inClass);
-      prev.removeEventListener('animationend',cleanup);
-    };
-    prev.addEventListener('animationend',cleanup,{once:true});
-  } else {
-    document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
-    next.classList.add('active');
-  }
-
+  // Обновить активную кнопку меню
   document.querySelectorAll('.nb').forEach(b=>b.classList.remove('active'));
   if(btn)btn.classList.add('active');
   else{const b=document.querySelector(`.nb[onclick*="'${name}'"]`);if(b)b.classList.add('active');}
 
-  // Автоскролл меню — активная кнопка всегда видна
+  // Автоскролл меню
   const activeBtn=btn||document.querySelector(`.nb[onclick*="'${name}'"]`);
   if(activeBtn){
     const nav=document.querySelector('.nav');
     if(nav){
-      const btnLeft=activeBtn.offsetLeft;
-      const btnWidth=activeBtn.offsetWidth;
-      const navWidth=nav.offsetWidth;
-      const scrollTarget=btnLeft-(navWidth/2)+(btnWidth/2);
+      const scrollTarget=activeBtn.offsetLeft-(nav.offsetWidth/2)+(activeBtn.offsetWidth/2);
       nav.scrollTo({left:scrollTarget,behavior:'smooth'});
     }
   }
 
-  // Scroll to top on tab switch
-  window.scrollTo({top:0,behavior:'instant'});
+  if(!dir||!prev){
+    // Без анимации
+    document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+    next.classList.add('active');
+    window.scrollTo({top:0,behavior:'instant'});
+  } else {
+    // С анимацией: клонируем содержимое в оверлей поверх страницы
+    _pageAnimating=true;
+    const isReverse=dir==='right';
+
+    // Переключаем страницу сразу (незаметно под оверлеем)
+    document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+    next.classList.add('active');
+    window.scrollTo({top:0,behavior:'instant'});
+
+    // Создаём оверлей с клонами
+    const wrap=document.createElement('div');
+    wrap.className='page-anim-wrap';
+
+    const prevClone=document.createElement('div');
+    prevClone.className='page-anim-prev'+(isReverse?' rev':'');
+    prevClone.innerHTML=prev.innerHTML;
+
+    const nextClone=document.createElement('div');
+    nextClone.className='page-anim-next'+(isReverse?' rev':'');
+    nextClone.innerHTML=next.innerHTML;
+
+    wrap.appendChild(prevClone);
+    wrap.appendChild(nextClone);
+    document.body.appendChild(wrap);
+
+    // Убираем оверлей после анимации
+    nextClone.addEventListener('animationend',()=>{
+      wrap.remove();
+      _pageAnimating=false;
+    },{once:true});
+  }
   if(name==='budget')renderBudget();
   if(name==='payments')renderPayments();
   if(name==='accounts')renderAccounts();
