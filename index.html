@@ -1760,6 +1760,60 @@ function goPage(name,btn){
     renderAnalytics();
   }
 }
+// ===== SWIPE NAVIGATION =====
+(function(){
+  const PAGES=['dashboard','accounts','assets','debts','payments','budget','analytics','forecast','reconcile','settings'];
+  let _swipeX=null,_swipeY=null,_swipeTime=null;
+  const MIN_DIST=60,MAX_Y_RATIO=0.6,MAX_MS=400;
+
+  function _currentIdx(){
+    const active=document.querySelector('.page.active');
+    if(!active)return 0;
+    const id=active.id.replace('page-','');
+    const i=PAGES.indexOf(id);
+    return i>=0?i:0;
+  }
+
+  document.addEventListener('touchstart',e=>{
+    // Не свайпаем если касание внутри скроллируемого элемента (кроме основного)
+    const t=e.touches[0];
+    _swipeX=t.clientX;
+    _swipeY=t.clientY;
+    _swipeTime=Date.now();
+  },{passive:true});
+
+  document.addEventListener('touchend',e=>{
+    if(_swipeX===null)return;
+    const t=e.changedTouches[0];
+    const dx=t.clientX-_swipeX;
+    const dy=t.clientY-_swipeY;
+    const dt=Date.now()-_swipeTime;
+    _swipeX=null;_swipeY=null;_swipeTime=null;
+
+    // Игнорируем если вертикальный свайп или слишком долго
+    if(Math.abs(dy)>Math.abs(dx)*MAX_Y_RATIO)return;
+    if(Math.abs(dx)<MIN_DIST)return;
+    if(dt>MAX_MS)return;
+
+    // Игнорируем свайп внутри горизонтально скроллируемых элементов
+    const target=e.target;
+    if(target.closest('.tabs,.modal,.drawer,select,input,textarea,[data-no-swipe]'))return;
+
+    const idx=_currentIdx();
+    if(dx<0&&idx<PAGES.length-1){
+      // Свайп влево — следующая страница
+      const name=PAGES[idx+1];
+      const btn=document.querySelector(`.nb[onclick*="${name}"]`);
+      goPage(name,btn);
+    } else if(dx>0&&idx>0){
+      // Свайп вправо — предыдущая страница
+      const name=PAGES[idx-1];
+      const btn=document.querySelector(`.nb[onclick*="${name}"]`);
+      goPage(name,btn);
+    }
+  },{passive:true});
+})();
+
 function switchTab(group,tab,btn){
   document.querySelectorAll(`[id^="${group}-"]`).forEach(el=>el.style.display='none');
   const el=document.getElementById(group+'-'+tab);if(el)el.style.display='';
