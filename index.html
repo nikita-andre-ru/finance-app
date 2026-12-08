@@ -7475,14 +7475,14 @@ async function renderCreditSchedule(){
 
   const future=rows.filter(r=>!r.isPast);
   const past=rows.filter(r=>r.isPast);
-  // Первоначальный долг — берём из карточки кредита (c.amount), это исходная сумма договора
+  // Первоначальный долг — из карточки кредита (c.amount = сумма по договору)
   const origDebt=c.amount||0;
-  // Остаток долга — берём из карточки кредита (c.balance), это текущий остаток
+  // Остаток долга — из карточки кредита (c.balance = текущий остаток)
   const remainDebt=c.balance||0;
-  // Переплата = сумма всех процентов по ВСЕМУ графику (прошлые + будущие)
+  // Переплата = сумма всех процентов по всему графику
   const totalOverpay=rows.reduce((s,r)=>s+(r.interest||0),0);
-  // Всего будет выплачено по всему графику
-  const totalPay=rows.reduce((s,r)=>s+(r.amount||r.total||r.pmt||0),0);
+  // Всего будет выплачено = первоначальный долг + переплата (не сумма amount-строк!)
+  const totalPay=origDebt+totalOverpay;
 
   const fmtDate=s=>{if(!s)return'';const[y,m,d]=s.split('-');return`${d}.${m}.${y}`;};
 
