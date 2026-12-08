@@ -5111,6 +5111,9 @@ function renderAnalyticsPeriod(){
   const savingsRUB=liquidSavs.reduce((s,a)=>s+toRUB(calcBalance('asset:'+a.id),a.currency||'RUB'),0);
 
   // Свободно сейчас = текущий реальный баланс всех счетов
+  console.log('[АНАЛИЗ] liquidAccs2:', liquidAccs2.map(a=>({name:a.name,type:a.type,bal:calcBalance(a.id),cur:a.currency||'RUB'})));
+  console.log('[АНАЛИЗ] liquidSavs:', liquidSavs.map(a=>({name:a.name,type:a.assetType,bal:calcBalance('asset:'+a.id),cur:a.currency||'RUB'})));
+  console.log('[АНАЛИЗ] currentBalanceRUB:', currentBalanceRUB);
   const freeNow=currentBalanceRUB;
   // Останется = текущий баланс + плановые доходы − обязательные платежи
   const afterOblig=freeNow+planIncRUB-totalOblig;
@@ -7032,7 +7035,7 @@ function renderDashboard(){
   // Liquid balance: debit accounts + cash + savings assets
   const liquidTypes=['Наличные','Дебетовая карта'];
   const liquidAccs=S.accounts.filter(a=>liquidTypes.includes(a.type));
-  const liquidSavs=(S.assets||[]).filter(a=>a.assetType==='savings');
+  const liquidSavs=(S.assets||[]).filter(a=>a.assetType==='savings'||a.assetType==='deposit');
   const liquidAccRUB=liquidAccs.reduce((s,a)=>s+toRUB(calcBalance(a.id),a.currency||'RUB'),0);
   const liquidSavRUB=liquidSavs.reduce((s,a)=>s+toRUB(calcBalance('asset:'+a.id),a.currency||'RUB'),0);
   // UZS portion separately
@@ -7040,6 +7043,9 @@ function renderDashboard(){
   const liquidSavUZS=liquidSavs.filter(a=>(a.currency||'RUB')==='UZS').reduce((s,a)=>s+calcBalance('asset:'+a.id),0);
   const liquidUZS=liquidAccUZS+liquidSavUZS;
   const liqEl=document.getElementById('d-liquid');
+  console.log('[ГЛАВНЫЙ] liquidAccs:', liquidAccs.map(a=>({name:a.name,type:a.type,bal:calcBalance(a.id),cur:a.currency||'RUB'})));
+  console.log('[ГЛАВНЫЙ] liquidSavs:', liquidSavs.map(a=>({name:a.name,type:a.assetType,bal:calcBalance('asset:'+a.id),cur:a.currency||'RUB'})));
+  console.log('[ГЛАВНЫЙ] total RUB:', liquidAccRUB+liquidSavRUB);
   liqEl.textContent=fmt(liquidAccRUB+liquidSavRUB,'RUB');
   // Show UZS below if any
   let liqUzsEl=document.getElementById('d-liquid-uzs');
