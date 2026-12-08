@@ -481,6 +481,11 @@ body{background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSy
     <div class="card-title">📈 Доходы и расходы по месяцам</div>
     <div id="an-chart" style="overflow-x:auto"></div>
   </div>
+  <!-- Бублик расходов по категориям -->
+  <div class="card" id="an-donut-card" style="margin-bottom:12px">
+    <div class="card-title" id="an-donut-title">🍩 Расходы по категориям</div>
+    <div id="an-donut"></div>
+  </div>
   <!-- Топ категорий — доноуты / бары -->
   <div class="g2" style="margin-bottom:12px">
     <div class="card">
@@ -5281,7 +5286,187 @@ function renderAnalytics(){
       return`<div style="margin-bottom:8px"><div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:3px"><span style="color:var(--text)">${label}</span><span style="color:var(--green)">${fmt(Math.round(val),'RUB')}<span style="color:var(--text3);font-size:10px"> ${pct}%</span></span></div><div style="height:4px;background:var(--bg3);border-radius:2px"><div style="height:4px;background:rgba(52,211,153,.8);border-radius:2px;width:${Math.round(val/max*100)}%"></div></div></div>`;
     }).join(''):'<div class="empty" style="padding:12px 0"><p>Нет доходов</p></div>';
   }
+  renderDonut();
   renderAnalyticsTxs();
+}
+
+// ===== DONUT CHART =====
+function renderDonut(){
+  const el=document.getElementById('an-donut');
+  const titleEl=document.getElementById('an-donut-title');
+  if(!el)return;
+
+  const todayStr=today();
+  const fromVal=document.getElementById('ap-from')?.value||'';
+  const toVal=document.getElementById('ap-to')?.value||'';
+
+  // Определяем из выбранного периода аналитики
+  const period=document.getElementById('analytics-period')?.value||'month';
+  let fromStr,toStr;
+  if(fromVal&&toVal){
+    fromStr=fromVal; toStr=toVal;
+  } else {
+    // Вычисляем период как в getAnalyticsTxs
+    const y=analyticsYear,m=analyticsMonth;
+    if(period==='month'){
+      fromStr=y+'-'+String(m+1).padStart(2,'0')+'-01';
+      const lastDay=new Date(y,m+1,0).getDate();
+      toStr=y+'-'+String(m+1).padStart(2,'0')+'-'+String(lastDay).padStart(2,'0');
+    } else if(period==='quarter'){
+      const qm=Math.floor(m/3)*3;
+      fromStr=y+'-'+String(qm+1).padStart(2,'0')+'-01';
+      const lastDay=new Date(y,qm+3,0).getDate();
+      toStr=y+'-'+String(qm+3).padStart(2,'0')+'-'+String(lastDay).padStart(2,'0');
+    } else if(period==='year'){
+      fromStr=y+'-01-01'; toStr=y+'-12-31';
+    } else {
+      // all time — берём самый ранний/поздний
+      const dates=S.transactions.map(t=>t.date).filter(Boolean).sort();
+      fromStr=dates[0]||todayStr; toStr=dates[dates.length-1]||todayStr;
+    }
+  }
+
+  const isPast=toStr<todayStr;    // весь период в прошлом
+  const isFuture=fromStr>todayStr; // весь период в будущем
+  const isMixed=!isPast&&!isFuture; // смешанный
+
+  // Реальные расходы за прошлую часть периода
+  const realCats={};
+  (S.transactions||[]).filter(t=>t.type==='expense'&&t.cat!=='credit'&&t.cat!=='transfer').forEach(t=>{
+    const d=(t.date||'').slice(0,10);
+    if(d>=fromStr&&d<=todayStr&&d<=toStr){
+      const k=t.cat||'__unknown__';
+      realCats[k]=(realCats[k]||0)+toRUB(t.amount,t.currency||'RUB');
+    }
+  });
+
+  // Плановые расходы за будущую часть периода (по месяцам)
+  const planCats={};
+  if(!isPast){
+    const futureFrom=isMixed?todayStr:fromStr;
+    // Перебираем месяцы будущей части периода
+    const fFrom=new Date(futureFrom+'T00:00:00');
+    const fTo=new Date(toStr+'T00:00:00');
+    let cur=new Date(fFrom.getFullYear(),fFrom.getMonth(),1);
+    while(cur<=fTo){
+      const y=cur.getFullYear(),m=cur.getMonth();
+      const mp=getPlanForMonth(y,m);
+      const cats=mp.cats||{};
+      const catCur=mp.catCurrency||'RUB';
+      // Доля месяца которая попадает в будущую часть периода
+      const monthStart=new Date(y,m,1);
+      const monthEnd=new Date(y,m+1,0);
+      const rangeStart=new Date(Math.max(fFrom,monthStart));
+      const rangeEnd=new Date(Math.min(fTo,monthEnd));
+      const totalDays=Math.round((monthEnd-monthStart)/86400000)+1;
+      const rangeDays=Math.max(0,Math.round((rangeEnd-rangeStart)/86400000)+1);
+      const fraction=rangeDays/totalDays;
+      Object.entries(cats).forEach(([k,v])=>{
+        if(v>0){
+          const rub=toRUB(v,catCur)*fraction;
+          planCats[k]=(planCats[k]||0)+rub;
+        }
+      });
+      cur.setMonth(cur.getMonth()+1);
+    }
+  }
+
+  // Объединяем все категории
+  const allCatKeys=new Set([...Object.keys(realCats),...Object.keys(planCats)]);
+  if(!allCatKeys.size){
+    el.innerHTML='<div class="empty" style="padding:16px 0"><p>Нет данных о расходах</p></div>';
+    if(titleEl)titleEl.textContent='🍩 Расходы по категориям';
+    return;
+  }
+
+  // Цвета для категорий
+  const DONUT_COLORS=['#6366f1','#f87171','#34d399','#fbbf24','#60a5fa','#a78bfa','#fb923c','#38bdf8','#4ade80','#f472b6','#facc15','#2dd4bf'];
+  const catList=[...allCatKeys];
+  const colorMap={};
+  catList.forEach((k,i)=>colorMap[k]=DONUT_COLORS[i%DONUT_COLORS.length]);
+
+  const totalReal=Object.values(realCats).reduce((s,v)=>s+v,0);
+  const totalPlan=Object.values(planCats).reduce((s,v)=>s+v,0);
+  const grandTotal=totalReal+totalPlan;
+
+  // Строим сегменты бублика
+  // Каждая категория = 2 дуги: реальная (яркая) + плановая (блёклая)
+  // Для чисто прошлого или будущего — один тип
+  const segments=[];
+  catList.forEach(k=>{
+    const r=realCats[k]||0;
+    const p=planCats[k]||0;
+    if(r+p===0)return;
+    const color=colorMap[k];
+    if(r>0) segments.push({cat:k,val:r,color,opacity:1});
+    if(p>0) segments.push({cat:k,val:p,color,opacity:0.35});
+  });
+
+  // SVG donut
+  const SIZE=160,CX=SIZE/2,CY=SIZE/2,R=58,IR=36;
+  let svgPaths='';
+  let startAngle=-Math.PI/2; // начинаем сверху
+  const GAP=0.012; // зазор между сегментами в радианах
+
+  segments.forEach(seg=>{
+    const angle=(seg.val/grandTotal)*(2*Math.PI);
+    if(angle<0.01)return;
+    const a0=startAngle+GAP/2;
+    const a1=startAngle+angle-GAP/2;
+    const x0=CX+R*Math.cos(a0),y0=CY+R*Math.sin(a0);
+    const x1=CX+R*Math.cos(a1),y1=CY+R*Math.sin(a1);
+    const ix0=CX+IR*Math.cos(a0),iy0=CY+IR*Math.sin(a0);
+    const ix1=CX+IR*Math.cos(a1),iy1=CY+IR*Math.sin(a1);
+    const large=angle>Math.PI?1:0;
+    svgPaths+=`<path d="M${x0},${y0} A${R},${R} 0 ${large} 1 ${x1},${y1} L${ix1},${iy1} A${IR},${IR} 0 ${large} 0 ${ix0},${iy0} Z" fill="${seg.color}" opacity="${seg.opacity}"/>`;
+    startAngle+=angle;
+  });
+
+  // Центр бублика — итог
+  const centerLabel=isMixed?`${fmt(Math.round(totalReal),'RUB')}<tspan x="${CX}" dy="13" font-size="8" fill="var(--text3)">факт</tspan>`:fmt(Math.round(grandTotal),'RUB');
+  const centerFontSize=grandTotal>9999999?8:grandTotal>999999?9:10;
+
+  // Легенда справа
+  const legendItems=catList.map(k=>{
+    const r=realCats[k]||0;
+    const p=planCats[k]||0;
+    const total=r+p;
+    if(total===0)return'';
+    const label=k==='__unknown__'?'❓ Без кат.':(CAT_MAP_ALL[k]||k);
+    const pct=Math.round(total/grandTotal*100);
+    const color=colorMap[k];
+    let valStr=fmt(Math.round(total),'RUB');
+    let subStr='';
+    if(isMixed&&r>0&&p>0) subStr=`<div style="font-size:9px;color:var(--text3)">${fmt(Math.round(r),'RUB')} факт · ${fmt(Math.round(p),'RUB')} план</div>`;
+    return`<div style="display:flex;align-items:flex-start;gap:6px;margin-bottom:7px">
+      <div style="width:10px;height:10px;border-radius:3px;background:${color};flex-shrink:0;margin-top:2px"></div>
+      <div style="flex:1;min-width:0">
+        <div style="font-size:11px;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${label}</div>
+        <div style="font-size:11px;color:var(--text2)">${valStr} <span style="color:var(--text3)">${pct}%</span></div>
+        ${subStr}
+      </div>
+    </div>`;
+  }).join('');
+
+  // Подпись типа периода
+  let typeLabel='';
+  if(isMixed) typeLabel='<div style="font-size:11px;color:var(--text3);margin-bottom:8px">Яркий = факт · Блёклый = план</div>';
+  else if(isFuture) typeLabel='<div style="font-size:11px;color:var(--text3);margin-bottom:8px">Только плановые расходы</div>';
+
+  if(titleEl) titleEl.textContent='🍩 Расходы по категориям'+(isMixed?' (факт + план)':isFuture?' (план)':'');
+
+  el.innerHTML=`
+  ${typeLabel}
+  <div style="display:flex;align-items:flex-start;gap:12px">
+    <div style="flex-shrink:0">
+      <svg viewBox="0 0 ${SIZE} ${SIZE}" width="${SIZE}" height="${SIZE}">
+        ${svgPaths}
+        <text x="${CX}" y="${CY-4}" text-anchor="middle" font-size="${centerFontSize}" font-weight="600" fill="var(--text)">${fmt(Math.round(grandTotal),'RUB')}</text>
+        ${isMixed?`<text x="${CX}" y="${CY+9}" text-anchor="middle" font-size="8" fill="var(--text3)">всего</text>`:''}
+      </svg>
+    </div>
+    <div style="flex:1;min-width:0;padding-top:4px;max-height:160px;overflow-y:auto">${legendItems}</div>
+  </div>`;
 }
 
 function openAnCatDrill(cat){
