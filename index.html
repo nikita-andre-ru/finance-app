@@ -41,6 +41,14 @@ body{background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSy
 .fab-btn{width:44px;height:44px;border-radius:50%;border:none;cursor:pointer;font-size:18px;display:flex;align-items:center;justify-content:center;}
 .page{display:none;padding:16px;max-width:720px;margin:0 auto;}
 .page.active{display:block;}
+.page.slide-in-left{animation:slideInLeft .28s cubic-bezier(.25,.46,.45,.94) both;}
+.page.slide-in-right{animation:slideInRight .28s cubic-bezier(.25,.46,.45,.94) both;}
+.page.slide-out-left{animation:slideOutLeft .28s cubic-bezier(.25,.46,.45,.94) both;}
+.page.slide-out-right{animation:slideOutRight .28s cubic-bezier(.25,.46,.45,.94) both;}
+@keyframes slideInLeft{from{opacity:0;transform:translateX(48px)}to{opacity:1;transform:translateX(0)}}
+@keyframes slideInRight{from{opacity:0;transform:translateX(-48px)}to{opacity:1;transform:translateX(0)}}
+@keyframes slideOutLeft{from{opacity:1;transform:translateX(0)}to{opacity:0;transform:translateX(-48px)}}
+@keyframes slideOutRight{from{opacity:1;transform:translateX(0)}to{opacity:0;transform:translateX(48px)}}
 .card{background:var(--bg2);border:1px solid var(--border);border-radius:var(--r);padding:18px;margin-bottom:14px;position:relative;overflow:hidden;}
 .card::before{content:'';position:absolute;top:0;left:0;right:0;height:1px;background:linear-gradient(90deg,transparent,rgba(255,255,255,.05),transparent);}
 .card-title{font-size:11px;font-weight:700;color:var(--text2);text-transform:uppercase;letter-spacing:.8px;margin-bottom:14px;}
@@ -1727,11 +1735,58 @@ function monthsBetween(a,b){
 }
 
 // ===== NAV =====
-function goPage(name,btn){
-  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+const _PAGE_ORDER=['dashboard','accounts','assets','debts','payments','budget','analytics','forecast','reconcile','settings'];
+function goPage(name,btn,dir){
+  // dir: 'left' (вперёд), 'right' (назад), undefined (без анимации)
+  const prev=document.querySelector('.page.active');
+  const next=document.getElementById('page-'+name);
+  if(!next||prev===next)return;
+
+  // Убираем старые анимации
+  const animClasses=['slide-in-left','slide-in-right','slide-out-left','slide-out-right'];
+
+  if(dir&&prev){
+    // Определяем анимации
+    const outClass=dir==='left'?'slide-out-left':'slide-out-right';
+    const inClass=dir==='left'?'slide-in-left':'slide-in-right';
+    // Показываем обе страницы одновременно для анимации
+    prev.style.position='fixed';prev.style.width='100%';prev.style.top='0';prev.style.left='0';prev.style.paddingTop='60px';prev.style.zIndex='1';
+    animClasses.forEach(c=>{prev.classList.remove(c);next.classList.remove(c);});
+    prev.classList.add(outClass);
+    next.style.position='';
+    next.classList.add('active');
+    next.classList.add(inClass);
+    // Убираем уходящую страницу после анимации
+    const cleanup=()=>{
+      prev.classList.remove('active');
+      prev.classList.remove(outClass);
+      prev.style.position='';prev.style.width='';prev.style.top='';prev.style.left='';prev.style.paddingTop='';prev.style.zIndex='';
+      next.classList.remove(inClass);
+      prev.removeEventListener('animationend',cleanup);
+    };
+    prev.addEventListener('animationend',cleanup,{once:true});
+  } else {
+    document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+    next.classList.add('active');
+  }
+
   document.querySelectorAll('.nb').forEach(b=>b.classList.remove('active'));
-  document.getElementById('page-'+name).classList.add('active');
   if(btn)btn.classList.add('active');
+  else{const b=document.querySelector(`.nb[onclick*="'${name}'"]`);if(b)b.classList.add('active');}
+
+  // Автоскролл меню — активная кнопка всегда видна
+  const activeBtn=btn||document.querySelector(`.nb[onclick*="'${name}'"]`);
+  if(activeBtn){
+    const nav=document.querySelector('.nav');
+    if(nav){
+      const btnLeft=activeBtn.offsetLeft;
+      const btnWidth=activeBtn.offsetWidth;
+      const navWidth=nav.offsetWidth;
+      const scrollTarget=btnLeft-(navWidth/2)+(btnWidth/2);
+      nav.scrollTo({left:scrollTarget,behavior:'smooth'});
+    }
+  }
+
   // Scroll to top on tab switch
   window.scrollTo({top:0,behavior:'instant'});
   if(name==='budget')renderBudget();
@@ -1762,7 +1817,6 @@ function goPage(name,btn){
 }
 // ===== SWIPE NAVIGATION =====
 (function(){
-  const PAGES=['dashboard','accounts','assets','debts','payments','budget','analytics','forecast','reconcile','settings'];
   let _swipeX=null,_swipeY=null,_swipeTime=null;
   const MIN_DIST=60,MAX_Y_RATIO=0.6,MAX_MS=400;
 
@@ -1770,12 +1824,11 @@ function goPage(name,btn){
     const active=document.querySelector('.page.active');
     if(!active)return 0;
     const id=active.id.replace('page-','');
-    const i=PAGES.indexOf(id);
+    const i=_PAGE_ORDER.indexOf(id);
     return i>=0?i:0;
   }
 
   document.addEventListener('touchstart',e=>{
-    // Не свайпаем если касание внутри скроллируемого элемента (кроме основного)
     const t=e.touches[0];
     _swipeX=t.clientX;
     _swipeY=t.clientY;
@@ -1790,26 +1843,22 @@ function goPage(name,btn){
     const dt=Date.now()-_swipeTime;
     _swipeX=null;_swipeY=null;_swipeTime=null;
 
-    // Игнорируем если вертикальный свайп или слишком долго
     if(Math.abs(dy)>Math.abs(dx)*MAX_Y_RATIO)return;
     if(Math.abs(dx)<MIN_DIST)return;
     if(dt>MAX_MS)return;
 
-    // Игнорируем свайп внутри горизонтально скроллируемых элементов
     const target=e.target;
     if(target.closest('.tabs,.modal,.drawer,select,input,textarea,[data-no-swipe]'))return;
 
     const idx=_currentIdx();
-    if(dx<0&&idx<PAGES.length-1){
-      // Свайп влево — следующая страница
-      const name=PAGES[idx+1];
-      const btn=document.querySelector(`.nb[onclick*="${name}"]`);
-      goPage(name,btn);
+    if(dx<0&&idx<_PAGE_ORDER.length-1){
+      const name=_PAGE_ORDER[idx+1];
+      const btn=document.querySelector(`.nb[onclick*="'${name}'"]`);
+      goPage(name,btn,'left');
     } else if(dx>0&&idx>0){
-      // Свайп вправо — предыдущая страница
-      const name=PAGES[idx-1];
-      const btn=document.querySelector(`.nb[onclick*="${name}"]`);
-      goPage(name,btn);
+      const name=_PAGE_ORDER[idx-1];
+      const btn=document.querySelector(`.nb[onclick*="'${name}'"]`);
+      goPage(name,btn,'right');
     }
   },{passive:true});
 })();
