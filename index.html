@@ -657,7 +657,7 @@ body{background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSy
       </div>
       <div style="display:flex;justify-content:space-between;align-items:center">
         <span style="color:var(--text2)">Версия:</span>
-        <span style="color:var(--text2)">1.4.0</span>
+        <span style="color:var(--text2)">1.4.1</span>
       </div>
     </div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">
@@ -1842,7 +1842,10 @@ function goPage(name,btn,dir){
     return i>=0?i:0;
   }
 
+  const NO_SWIPE_SEL='.nav,.tabs,.modal,.drawer,select,input,textarea,[data-no-swipe]';
   document.addEventListener('touchstart',e=>{
+    // Свайп по верхнему меню — это только прокрутка меню, страницу не листаем
+    if(e.target.closest&&e.target.closest(NO_SWIPE_SEL)){_swipeX=null;_swipeY=null;_swipeTime=null;return;}
     const t=e.touches[0];
     _swipeX=t.clientX;
     _swipeY=t.clientY;
@@ -1862,7 +1865,7 @@ function goPage(name,btn,dir){
     if(dt>MAX_MS)return;
 
     const target=e.target;
-    if(target.closest('.tabs,.modal,.drawer,select,input,textarea,[data-no-swipe]'))return;
+    if(target.closest(NO_SWIPE_SEL))return;
 
     const idx=_currentIdx();
     if(dx<0&&idx<_PAGE_ORDER.length-1){
