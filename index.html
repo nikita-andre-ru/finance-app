@@ -657,7 +657,7 @@ body{background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSy
       </div>
       <div style="display:flex;justify-content:space-between;align-items:center">
         <span style="color:var(--text2)">Версия:</span>
-        <span style="color:var(--text2)">1.5.0</span>
+        <span style="color:var(--text2)">1.5.1</span>
       </div>
     </div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">
@@ -887,6 +887,7 @@ body{background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSy
       <option value="invest_etf">🗂 ETF</option>
       <option value="invest_crypto">₿ Крипто</option>
       <option value="invest_other">📈 Другие инвестиции</option>
+      <option value="broker">💼 Брокерский счёт (деньги у брокера)</option>
     </select>
   </div>
   <!-- Deposit fields -->
@@ -949,6 +950,20 @@ body{background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSy
       <div id="ast-dep-preview-text" style="font-size:13px;line-height:1.7"></div>
     </div>
   </div>
+  <!-- Broker fields -->
+  <div id="ast-broker-fields" style="display:none">
+    <div class="fr">
+      <div class="fg"><label class="fl">Валюта</label>
+        <select class="fi" id="ast-br-currency">
+          <option value="UZS">сум Узбекские сумы</option>
+          <option value="USD">$ Доллары</option><option value="EUR">€ Евро</option>
+          <option value="RUB">₽ Рубли</option>
+        </select>
+      </div>
+      <div class="fg" id="ast-br-amount-wrap"><label class="fl">Начальный остаток</label><input class="fi" id="ast-br-amount" type="number" step="any" placeholder="0"></div>
+    </div>
+    <div style="font-size:11px;color:var(--text3)">Свободные деньги у брокера. Пополняйте переводом со счёта; покупки бумаг списывают остаток, продажи зачисляют. В «Доступно сейчас» не входит.</div>
+  </div>
   <!-- Invest fields -->
   <div id="ast-invest-fields" style="display:none">
     <div class="fr">
@@ -994,8 +1009,7 @@ body{background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSy
     </div>
   </div>
   <div class="fg"><label class="fl">Тип</label>
-    <select class="fi" id="acc-type" onchange="accTypeChange()"><option>Дебетовая карта</option><option>Накопительный счёт</option><option>Наличные</option><option>Кредитная карта</option><option>Брокерский счёт</option></select>
-    <div id="acc-type-hint" style="display:none;font-size:11px;color:var(--text3);margin-top:4px">Свободные деньги у брокера. Пополняйте переводом; покупки бумаг списывают остаток. В «Доступно сейчас» не входит.</div>
+    <select class="fi" id="acc-type" onchange="accTypeChange()"><option>Дебетовая карта</option><option>Накопительный счёт</option><option>Наличные</option><option>Кредитная карта</option></select>
   </div>
   <!-- Interest fields (only for накопительный счёт) -->
   <div id="acc-interest-fields" style="display:none">
@@ -1545,11 +1559,11 @@ function calcBalance(id){
       }
     }
   });
-  // Сделки по бумагам списывают/зачисляют деньги на брокерском счёте
-  if(!isAsset){
+  // Сделки по бумагам списывают/зачисляют деньги на брокерском счёте (актив типа broker)
+  if(isAsset&&acc.assetType==='broker'){
     (S.assets||[]).forEach(as=>{
       (as.trades||[]).forEach(t=>{
-        if(t.accId!==realId)return;
+        if(t.accId!=='asset:'+realId)return;
         if(since&&t.date&&t.date<since)return;
         const amt=(+t.qty||0)*(+t.price||0),fee=+t.fee||0;
         if(t.type==='sell')delta+=amt-fee;else delta-=amt+fee;
@@ -1991,7 +2005,7 @@ function fillTxAccSelect(){
     let opts=accs.map(a=>`<option value="${a.id}">${a.name} (${fmt(calcBalance(a.id),a.currency||'RUB')})</option>`);
     // Для дохода добавляем накопительные счета как получателей
     if(_trType==='income'){
-      const savAccs=(S.assets||[]).filter(a=>a.assetType==='savings');
+      const savAccs=(S.assets||[]).filter(a=>a.assetType==='savings'||a.assetType==='broker');
       savAccs.forEach(a=>{opts.push(`<option value="asset:${a.id}">📈 ${a.name} (${fmt(calcBalance('asset:'+a.id),a.currency||'RUB')})</option>`);});
     }
     el.innerHTML=opts.join('')||'<option value="">Нет счетов</option>';
@@ -2183,7 +2197,7 @@ document.querySelectorAll('.mbg').forEach(m=>{m.addEventListener('click',e=>{if(
 // ===== ACCOUNTS =====
 function fillAccSelects(ids,curFilter){
   const accs=curFilter?S.accounts.filter(a=>(a.currency||'RUB')===curFilter):S.accounts;
-  const astAccs=(S.assets||[]).filter(a=>(a.assetType==='savings'||a.assetType==='deposit')&&(!curFilter||(a.currency||'RUB')===curFilter));
+  const astAccs=(S.assets||[]).filter(a=>(a.assetType==='savings'||a.assetType==='deposit'||a.assetType==='broker')&&(!curFilter||(a.currency||'RUB')===curFilter));
   const primary=getPrimary();
   const accOpts=accs.map(a=>`<option value="${a.id}"${a.id===primary?.id?' selected':''}>${a.name} (${fmt(calcBalance(a.id),a.currency||'RUB')})</option>`);
   const astOpts=astAccs.map(a=>`<option value="asset:${a.id}">📦 ${a.name} (${fmt(calcBalance('asset:'+a.id),a.currency||'RUB')})</option>`);
@@ -2253,8 +2267,6 @@ function accTypeChange(){
   const v=document.getElementById('acc-type').value;
   const f=document.getElementById('acc-interest-fields');
   if(f)f.style.display=v==='Накопительный счёт'?'':'none';
-  const h=document.getElementById('acc-type-hint');
-  if(h)h.style.display=v==='Брокерский счёт'?'':'none';
 }
 function openAccModal(id){
   const a=id?S.accounts.find(x=>x.id===id):null;
@@ -2265,7 +2277,6 @@ function openAccModal(id){
   document.getElementById('acc-type').value=a?.type||'Дебетовая карта';
   document.getElementById('acc-currency').value=a?.currency||'RUB';
   document.getElementById('acc-primary').checked=a?.primary||false;
-  accTypeChange();
   const intFields=document.getElementById('acc-interest-fields');
   if(a?.type==='Накопительный счёт'){
     intFields.style.display='';
@@ -2489,7 +2500,7 @@ function _initDnd(listEl, col){
 function renderAccounts(){
   const el=document.getElementById('accounts-list');
   if(!S.accounts.length){el.innerHTML='<div class="empty"><div class="empty-icon">🏦</div><p>Добавьте счета</p></div>';return;}
-  const ico={Наличные:'💵','Дебетовая карта':'💳','Накопительный счёт':'📈','Кредитная карта':'💳','Брокерский счёт':'📊'};
+  const ico={Наличные:'💵','Дебетовая карта':'💳','Накопительный счёт':'📈','Кредитная карта':'💳'};
   const totalRUB=S.accounts.filter(a=>(a.currency||'RUB')==='RUB').reduce((s,a)=>s+calcBalance(a.id),0);
   const totalUZS=S.accounts.filter(a=>a.currency==='UZS').reduce((s,a)=>s+calcBalance(a.id),0);
   document.getElementById('acc-total-rub').textContent=fmt(totalRUB,'RUB');
@@ -2517,9 +2528,9 @@ function renderAccounts(){
          <button class="ibtn" style="font-size:10px;padding:1px 6px;color:var(--green)" onclick="collectInterest('${a.id}')">Собрать</button></div>`:'';
     return`<div class="item" data-dnd-id="${a.id}" onclick="openDetailDrawer('account','${a.id}')" style="cursor:pointer">
       ${isManual?`<div class="dnd-handle" onclick="event.stopPropagation()">⠿</div>`:''}
-      <div class="ii" style="background:${a.type==='Брокерский счёт'?'#1f1535':'#0f1f3f'}">${ico[a.type]||'🏦'}</div>
+      <div class="ii" style="background:#0f1f3f">${ico[a.type]||'🏦'}</div>
       <div class="iinfo">
-        <div class="iname">${a.name}${a.primary?' <span class="b b-blue">Основной</span>':''}${a.type==='Брокерский счёт'?' <span class="b" style="background:rgba(167,139,250,.15);color:var(--purple);border:1px solid rgba(167,139,250,.3)">📊 Брокер</span>':''} <span class="b b-${cur==='UZS'?'yellow':'blue'}">${cur}</span></div>
+        <div class="iname">${a.name}${a.primary?' <span class="b b-blue">Основной</span>':''} <span class="b b-${cur==='UZS'?'yellow':'blue'}">${cur}</span></div>
         <div class="isub">${a.type}${a.interestEnabled?' · '+a.interestRate+'% год':''}</div>
         ${intLine}
       </div>
@@ -3089,8 +3100,17 @@ function calcDepositAccrued(dep, asOf){
 }
 
 // ===== ASSETS =====
+function _astBrokerVis(){
+  const v=document.getElementById('ast-type').value;
+  const bf=document.getElementById('ast-broker-fields');
+  if(bf)bf.style.display=v==='broker'?'':'none';
+  const isEdit=!!document.getElementById('ast-id').value;
+  const w=document.getElementById('ast-br-amount-wrap');
+  if(w)w.style.display=isEdit?'none':'';
+}
 function astTypeChange(){
   const v=document.getElementById('ast-type').value;
+  _astBrokerVis();
   const isDepLike=v==='deposit'||v==='savings';
   document.getElementById('ast-deposit-fields').style.display=isDepLike?'':'none';
   document.getElementById('ast-invest-fields').style.display=v.startsWith('invest')?'':'none';
@@ -3117,7 +3137,7 @@ function renderInvTrades(){
   const el=document.getElementById('ast-inv-trades');
   if(!el)return;
   const cur=document.getElementById('ast-inv-currency')?.value||'RUB';
-  const brokers=(S.accounts||[]).filter(a=>a.type==='Брокерский счёт'&&(a.currency||'RUB')===cur);
+  const brokers=(S.assets||[]).filter(a=>a.assetType==='broker'&&(a.currency||'RUB')===cur).map(a=>({id:'asset:'+a.id,name:a.name}));
   _invTrades.forEach(t=>{if(t.accId&&!brokers.some(b=>b.id===t.accId))t.accId='';});
   if(!_invTrades.length){el.innerHTML='<div style="font-size:12px;color:var(--text3)">Нет сделок. Нажмите «+ Сделка».</div>';invSummary();return;}
   el.innerHTML=_invTrades.map((t,i)=>`
@@ -3140,7 +3160,7 @@ function renderInvTrades(){
         ${brokers.map(b=>`<option value="${b.id}"${t.accId===b.id?' selected':''}>${t.type==='sell'?'Зачислить на':'Списать с'}: ${b.name}</option>`).join('')}
       </select>`:''}
       ${t.legacy?'<div style="font-size:11px;color:var(--text3)">Начальная позиция (дата неизвестна)</div>':''}
-    </div>`).join('')+(brokers.length?'':'<div style="font-size:11px;color:var(--text3)">Чтобы покупки списывали деньги, создайте счёт типа «Брокерский счёт» в валюте '+cur+'.</div>');
+    </div>`).join('')+(brokers.length?'':'<div style="font-size:11px;color:var(--text3)">Чтобы покупки списывали деньги, создайте актив «Брокерский счёт» в валюте '+cur+'.</div>');
   invSummary();
 }
 function invSummary(){
@@ -3178,6 +3198,8 @@ function openAssetModal(id){
     const ic=document.getElementById('ast-inv-currency');if(ic)ic.value='UZS';
     _invTrades=[_newTrade()];
     renderInvTrades();
+    const brc=document.getElementById('ast-br-currency');if(brc)brc.value='UZS';
+    const bra=document.getElementById('ast-br-amount');if(bra)bra.value='';
     document.getElementById('ast-deposit-fields').style.display='';
     document.getElementById('ast-invest-fields').style.display='none';
     const prev=document.getElementById('ast-dep-preview');if(prev)prev.style.display='none';
@@ -3203,6 +3225,10 @@ function openAssetModal(id){
       document.getElementById('ast-deposit-fields').style.display='';
       document.getElementById('ast-invest-fields').style.display='none';
       depSubtypeChange(); // обновляет видимость всех полей
+    }else if(a.assetType==='broker'){
+      const brc=document.getElementById('ast-br-currency');if(brc)brc.value=a.currency||'UZS';
+      document.getElementById('ast-deposit-fields').style.display='none';
+      document.getElementById('ast-invest-fields').style.display='none';
     }else{
       document.getElementById('ast-inv-cur').value=a.cur||'';
       const ic=document.getElementById('ast-inv-currency');if(ic)ic.value=a.currency||'RUB';
@@ -3213,6 +3239,12 @@ function openAssetModal(id){
       document.getElementById('ast-deposit-fields').style.display='none';
       document.getElementById('ast-invest-fields').style.display='';
     }
+  }
+  _astBrokerVis();
+  const _t=document.getElementById('ast-type').value;
+  if(_t==='broker'){
+    document.getElementById('ast-deposit-fields').style.display='none';
+    document.getElementById('ast-invest-fields').style.display='none';
   }
   openM('modal-asset');
 }
@@ -3248,6 +3280,12 @@ async function saveAsset(){
     // Set initialAmount for new assets; for existing — keep old initialAmount
     if(!existingAsset){item.initialAmount=item.amount;item.balanceSince=today();}
     if(!item.amount)return alert('Введите сумму');
+  }else if(type==='broker'){
+    item.currency=document.getElementById('ast-br-currency')?.value||'UZS';
+    if(!existingAsset){
+      const ini=+document.getElementById('ast-br-amount').value||0;
+      item.amount=ini;item.initialAmount=ini;item.balanceSince=today();
+    }
   }else{
     const cleaned=_invTrades
       .map(t=>({id:t.id||_tid(),type:t.type==='sell'?'sell':'buy',date:t.date||'',qty:+t.qty||0,price:+t.price||0,fee:+t.fee||0,accId:t.accId||'',...(t.legacy?{legacy:true}:{})}))
@@ -3269,9 +3307,9 @@ function renderAssets(){
   const el=document.getElementById('assets-list');
   if(!el)return;
   if(!S.assets||!S.assets.length){el.innerHTML='<div class="empty"><div class="empty-icon">💰</div><p>Добавьте активы</p></div>';return;}
-  const typeL={deposit:'Депозит',savings:'Накопит. счёт',invest_stock:'Акции',invest_bond:'Облигации',invest_etf:'ETF',invest_crypto:'Крипто',invest_other:'Инвестиции'};
-  const typeI={deposit:'🏦',savings:'💰',invest_stock:'📊',invest_bond:'📄',invest_etf:'🗂',invest_crypto:'₿',invest_other:'📈'};
-  const typeOrder=['deposit','savings','invest_stock','invest_etf','invest_bond','invest_crypto','invest_other'];
+  const typeL={deposit:'Депозит',savings:'Накопит. счёт',broker:'Брокерский счёт',invest_stock:'Акции',invest_bond:'Облигации',invest_etf:'ETF',invest_crypto:'Крипто',invest_other:'Инвестиции'};
+  const typeI={deposit:'🏦',savings:'💰',broker:'💼',invest_stock:'📊',invest_bond:'📄',invest_etf:'🗂',invest_crypto:'₿',invest_other:'📈'};
+  const typeOrder=['deposit','savings','broker','invest_stock','invest_etf','invest_bond','invest_crypto','invest_other'];
   // Sort assets
   let assets=[...S.assets];
   if(_astSort==='currency'){
@@ -3282,8 +3320,8 @@ function renderAssets(){
     });
   } else if(_astSort==='amount'){
     assets.sort((a,b)=>{
-      const aAmt=a.assetType&&a.assetType.startsWith('invest')?(a.curTotal||0):(a.amount||(a.amount+((a.topups||[]).reduce((s,t)=>s+(t.amount||0),0)))||0);
-      const bAmt=b.assetType&&b.assetType.startsWith('invest')?(b.curTotal||0):(b.amount||(b.amount+((b.topups||[]).reduce((s,t)=>s+(t.amount||0),0)))||0);
+      const aAmt=a.assetType==='broker'?calcBalance('asset:'+a.id):a.assetType&&a.assetType.startsWith('invest')?(a.curTotal||0):(a.amount||(a.amount+((a.topups||[]).reduce((s,t)=>s+(t.amount||0),0)))||0);
+      const bAmt=b.assetType==='broker'?calcBalance('asset:'+b.id):b.assetType&&b.assetType.startsWith('invest')?(b.curTotal||0):(b.amount||(b.amount+((b.topups||[]).reduce((s,t)=>s+(t.amount||0),0)))||0);
       return toRUB(bAmt,b.currency||'RUB')-toRUB(aAmt,a.currency||'RUB');
     });
   } else if(_astSort==='type'){
@@ -3293,6 +3331,24 @@ function renderAssets(){
   }
   const isManualAst=_astSort==='manual';
   el.innerHTML=assets.map(a=>{
+    if(a.assetType==='broker'){
+      const cur=a.currency||'RUB';
+      const bal=calcBalance('asset:'+a.id);
+      const nPos=S.assets.filter(x=>x.trades&&x.trades.some(t=>t.accId==='asset:'+a.id)).length;
+      return`<div class="item" data-dnd-id="${a.id}" onclick="openDetailDrawer('asset','${a.id}')" style="cursor:pointer">
+        ${isManualAst?`<div class="dnd-handle" onclick="event.stopPropagation()">⠿</div>`:''}
+        <div class="ii" style="background:#1f1535">💼</div>
+        <div class="iinfo">
+          <div class="iname">${a.name} <span class="at-badge">Брокерский счёт</span> <span class="b b-${cur==='UZS'?'yellow':'blue'}">${cur}</span></div>
+          <div class="isub">Свободные деньги${nPos?' · бумаг: '+nPos:''} · не входит в «Доступно»</div>
+        </div>
+        <div class="iamt c-purple">${fmt(bal,cur)}</div>
+        <div class="ibtns" onclick="event.stopPropagation()">
+          <button class="ibtn" onclick="openAssetModal('${a.id}')" title="Редактировать">✏️</button>
+          <button class="ibtn" onclick="delAsset('${a.id}')">🗑</button>
+        </div>
+      </div>`;
+    }
     if(a.assetType==='deposit'||a.assetType==='savings'){
       const cur=a.currency||'RUB';
       const topupsTotal=(a.topups||[]).reduce((s,t)=>s+(t.amount||0),0);
@@ -3384,12 +3440,14 @@ function renderAssetsTotals(){
   card.style.display='';
   const deposits=S.assets.filter(a=>a.assetType==='deposit'||a.assetType==='savings');
   const investments=S.assets.filter(a=>a.assetType&&a.assetType.startsWith('invest'));
+  const brokers=S.assets.filter(a=>a.assetType==='broker');
+  const brRUB=brokers.reduce((s,a)=>s+toRUB(calcBalance('asset:'+a.id),a.currency||'RUB'),0);
   const depRUB=deposits.reduce((s,a)=>{
     const accrued=calcDepositAccrued(a,today());
     return s+toRUB(calcBalance('asset:'+a.id)+accrued,a.currency||'RUB');
   },0);
   const invRUB=investments.reduce((s,a)=>s+toRUB(a.curTotal||0,a.currency||'RUB'),0);
-  const total=depRUB+invRUB;
+  const total=depRUB+invRUB+brRUB;
   const section=(icon,label,items,groupTotal,isInv)=>{
     if(!items.length)return'';
     const pct=total>0?Math.round(groupTotal/total*100):0;
@@ -3410,7 +3468,7 @@ function renderAssetsTotals(){
         </span>
       </div>${itemRows}</div>`;
   };
-  rows.innerHTML=section('🏦','Депозиты и накопления',deposits,depRUB,false)+section('📊','Инвестиции',investments,invRUB,true);
+  rows.innerHTML=section('🏦','Депозиты и накопления',deposits,depRUB,false)+section('📊','Инвестиции',investments,invRUB,true)+section('💼','Брокерские счета',brokers,brRUB,false);
   val.textContent=fmt(total,'RUB');
 }
 async function delAsset(id){if(!await ask('Удалить актив?'))return;await del('assets',id);renderAssets();renderDashboard();}
@@ -5916,7 +5974,7 @@ function toggleTxFilters(){
     const accSel=document.getElementById('tx-filter-acc');
     const catSel=document.getElementById('tx-filter-cat');
     const curAccVal=accSel.value,curCatVal=catSel.value;
-    const assetOpts=(S.assets||[]).filter(a=>a.assetType==='deposit'||a.assetType==='savings').map(a=>`<option value="asset:${a.id}"${'asset:'+a.id===curAccVal?'selected':''}>${a.name} (${a.assetType==='deposit'?'депозит':'накопит.'})</option>`).join('');
+    const assetOpts=(S.assets||[]).filter(a=>a.assetType==='deposit'||a.assetType==='savings'||a.assetType==='broker').map(a=>`<option value="asset:${a.id}"${'asset:'+a.id===curAccVal?'selected':''}>${a.name} (${a.assetType==='deposit'?'депозит':a.assetType==='broker'?'брокер':'накопит.'})</option>`).join('');
     accSel.innerHTML='<option value="">Все счета</option>'+S.accounts.map(a=>`<option value="${a.id}"${a.id===curAccVal?'selected':''}>${a.name}</option>`).join('')+assetOpts;
     const usedCats=[...new Set(S.transactions.map(t=>t.cat).filter(Boolean))];
     catSel.innerHTML='<option value="">Все категории</option>'+usedCats.map(c=>`<option value="${c}"${c===curCatVal?'selected':''}>${CAT_MAP_ALL[c]||c}</option>`).join('');
@@ -6601,7 +6659,7 @@ function renderReconcile(){
   }
 
   // Assets (deposit/savings only — у инвестиций нет простого "остатка")
-  const depAssets=(S.assets||[]).filter(a=>a.assetType==='deposit'||a.assetType==='savings');
+  const depAssets=(S.assets||[]).filter(a=>a.assetType==='deposit'||a.assetType==='savings'||a.assetType==='broker');
   if(depAssets.length){
     sections.push(`<div class="card-title" style="margin:14px 0 8px">💰 Депозиты и накопит. счета</div>`);
     sections.push(depAssets.map(a=>{
@@ -6610,7 +6668,7 @@ function renderReconcile(){
       return`<div style="display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--border)">
         <div style="flex:1;min-width:0">
           <div style="font-size:13px;font-weight:500">${a.name}</div>
-          <div style="font-size:11px;color:var(--text3)">${a.assetType==='deposit'?'Депозит':'Накопит.'} · ${cur}</div>
+          <div style="font-size:11px;color:var(--text3)">${a.assetType==='deposit'?'Депозит':a.assetType==='broker'?'Брокерский':'Накопит.'} · ${cur}</div>
         </div>
         <div style="text-align:right;min-width:90px">
           <div style="font-size:12px;color:var(--text2)">Сейчас</div>
@@ -7159,8 +7217,9 @@ function renderDashboard(){
     return s+toRUB(calcBalance('asset:'+a.id)+accrued,a.currency||'RUB');
   },0);
   const invRUB=S.assets.filter(a=>a.assetType&&a.assetType.startsWith('invest')).reduce((s,a)=>s+toRUB(a.curTotal||0,a.currency||'RUB'),0);
+  const brokerRUB=S.assets.filter(a=>a.assetType==='broker').reduce((s,a)=>s+toRUB(calcBalance('asset:'+a.id),a.currency||'RUB'),0);
   const accsRUB=S.accounts.reduce((s,a)=>s+toRUB(calcBalance(a.id),a.currency||'RUB'),0);
-  const totalAssets=depRUB+invRUB+accsRUB;
+  const totalAssets=depRUB+invRUB+brokerRUB+accsRUB;
   const crRUB=S.credits.reduce((s,c)=>s+toRUB(c.balance||0,c.currency||'RUB'),0);
   const lnRUB=S.loans.reduce((s,l)=>s+toRUB(l.amount||0,l.currency||'UZS'),0);
   const ccRUB=(S.creditCards||[]).reduce((s,c)=>s+toRUB(c.debt||0,c.currency||'RUB'),0);
@@ -8041,10 +8100,10 @@ function _fillDrawerHeader(){
     const a=S.accounts.find(x=>x.id===id);
     if(!a)return;
     const cur=a.currency||'RUB';
-    const icoMap={Наличные:'💵','Дебетовая карта':'💳','Накопительный счёт':'📈','Кредитная карта':'💳','Брокерский счёт':'📊'};
+    const icoMap={Наличные:'💵','Дебетовая карта':'💳','Накопительный счёт':'📈','Кредитная карта':'💳'};
     iconEl.textContent=icoMap[a.type]||'🏦';
     nameEl.textContent=a.name;
-    subEl.textContent=a.type+(a.interestEnabled?' · '+a.interestRate+'% год':'')+(a.type==='Брокерский счёт'?' · не входит в «Доступно»':'');
+    subEl.textContent=a.type+(a.interestEnabled?' · '+a.interestRate+'% год':'');
     balEl.textContent=fmt(calcBalance(a.id),cur);
     balEl.className=''; balEl.style.color='var(--blue)';
     balSubEl.textContent='Остаток на счёте';
@@ -8056,8 +8115,8 @@ function _fillDrawerHeader(){
     const a=S.assets.find(x=>x.id===id);
     if(!a)return;
     const cur=a.currency||'RUB';
-    const typeI={deposit:'🏦',savings:'💰',invest_stock:'📊',invest_bond:'📄',invest_etf:'🗂',invest_crypto:'₿',invest_other:'📈'};
-    const typeL={deposit:'Депозит',savings:'Накопит. счёт',invest_stock:'Акции',invest_bond:'Облигации',invest_etf:'ETF',invest_crypto:'Крипто',invest_other:'Инвестиции'};
+    const typeI={deposit:'🏦',savings:'💰',broker:'💼',invest_stock:'📊',invest_bond:'📄',invest_etf:'🗂',invest_crypto:'₿',invest_other:'📈'};
+    const typeL={deposit:'Депозит',savings:'Накопит. счёт',broker:'Брокерский счёт',invest_stock:'Акции',invest_bond:'Облигации',invest_etf:'ETF',invest_crypto:'Крипто',invest_other:'Инвестиции'};
     iconEl.textContent=typeI[a.assetType]||'📈';
     nameEl.textContent=a.name;
     subEl.textContent=typeL[a.assetType]+(a.rate?' · '+a.rate+'% год':'');
@@ -8181,11 +8240,8 @@ function renderDetailTxs(){
     return;
   }
   const _brokerRows=[];
-  if(kind==='account'){
-    const acc=S.accounts.find(x=>x.id===id);
-    if(acc&&acc.type==='Брокерский счёт'&&!typeF){
-      (S.assets||[]).forEach(a=>(a.trades||[]).forEach(t=>{if(t.accId===id)_brokerRows.push(_tradeRow(t,a,true));}));
-    }
+  if(_invA&&_invA.assetType==='broker'&&!typeF){
+    (S.assets||[]).forEach(a=>(a.trades||[]).forEach(t=>{if(t.accId==='asset:'+id)_brokerRows.push(_tradeRow(t,a,true));}));
   }
 
   document.getElementById('dd-tx-count').textContent=`Операций: ${txs.length+_brokerRows.length}`;
