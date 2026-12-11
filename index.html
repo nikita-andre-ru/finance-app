@@ -2517,9 +2517,9 @@ function renderAccounts(){
          <button class="ibtn" style="font-size:10px;padding:1px 6px;color:var(--green)" onclick="collectInterest('${a.id}')">Собрать</button></div>`:'';
     return`<div class="item" data-dnd-id="${a.id}" onclick="openDetailDrawer('account','${a.id}')" style="cursor:pointer">
       ${isManual?`<div class="dnd-handle" onclick="event.stopPropagation()">⠿</div>`:''}
-      <div class="ii" style="background:#0f1f3f">${ico[a.type]||'🏦'}</div>
+      <div class="ii" style="background:${a.type==='Брокерский счёт'?'#1f1535':'#0f1f3f'}">${ico[a.type]||'🏦'}</div>
       <div class="iinfo">
-        <div class="iname">${a.name}${a.primary?' <span class="b b-blue">Основной</span>':''} <span class="b b-${cur==='UZS'?'yellow':'blue'}">${cur}</span></div>
+        <div class="iname">${a.name}${a.primary?' <span class="b b-blue">Основной</span>':''}${a.type==='Брокерский счёт'?' <span class="b" style="background:rgba(167,139,250,.15);color:var(--purple);border:1px solid rgba(167,139,250,.3)">📊 Брокер</span>':''} <span class="b b-${cur==='UZS'?'yellow':'blue'}">${cur}</span></div>
         <div class="isub">${a.type}${a.interestEnabled?' · '+a.interestRate+'% год':''}</div>
         ${intLine}
       </div>
