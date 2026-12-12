@@ -657,7 +657,7 @@ body{background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSy
       </div>
       <div style="display:flex;justify-content:space-between;align-items:center">
         <span style="color:var(--text2)">Версия:</span>
-        <span style="color:var(--text2)">1.6.0</span>
+        <span style="color:var(--text2)">1.7.0</span>
       </div>
     </div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">
@@ -987,6 +987,50 @@ body{background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSy
   <div class="factions">
     <button class="btn btn-ghost" onclick="closeM('modal-asset')">Отмена</button>
     <button class="btn" onclick="saveAsset()">Сохранить</button>
+  </div>
+</div>
+</div>
+
+<!-- BUY / SELL SECURITY -->
+<div class="mbg" id="modal-buy">
+<div class="modal">
+  <div class="mtitle" id="buy-title">Сделка с бумагой</div>
+  <div id="buy-broker-info" style="font-size:12px;color:var(--text2);margin-bottom:8px"></div>
+  <div class="fr">
+    <div class="fg"><label class="fl">Операция</label>
+      <select class="fi" id="buy-type" onchange="buyTypeChange()">
+        <option value="buy">Покупка</option>
+        <option value="sell">Продажа</option>
+      </select>
+    </div>
+    <div class="fg"><label class="fl">Дата</label><input class="fi" type="date" id="buy-date" oninput="_bt.date=this.value"></div>
+  </div>
+  <div class="fg"><label class="fl">Бумага</label><select class="fi" id="buy-pos" onchange="buyPosChange()"></select></div>
+  <div id="buy-new-fields">
+    <div class="fr">
+      <div class="fg"><label class="fl">Название / тикер</label><input class="fi" id="buy-name" placeholder="SQBN, ОФЗ 26238..."></div>
+      <div class="fg"><label class="fl">Тип</label>
+        <select class="fi" id="buy-kind">
+          <option value="invest_stock">📊 Акции</option>
+          <option value="invest_bond">📄 Облигации</option>
+          <option value="invest_etf">🗂 ETF</option>
+          <option value="invest_other">📈 Другое</option>
+        </select>
+      </div>
+    </div>
+  </div>
+  <div class="fr">
+    <div class="fg"><label class="fl">Количество, шт.</label><input class="fi" id="buy-qty" type="number" step="any" oninput="buyEdit('qty',this.value)"></div>
+    <div class="fg"><label class="fl">Цена лота</label><input class="fi" id="buy-price" type="number" step="any" oninput="buyEdit('price',this.value)"></div>
+  </div>
+  <div class="fr">
+    <div class="fg"><label class="fl" id="buy-pct-l">Надбавка, %</label><input class="fi" id="buy-pct" type="number" step="any" oninput="buyEdit('pct',this.value)"></div>
+    <div class="fg"><label class="fl" id="buy-eff-l">Цена покупки</label><input class="fi" id="buy-eff" type="number" step="any" oninput="buyEffEdit(this.value)"></div>
+  </div>
+  <div id="buy-sum" class="cbox" style="font-size:13px;line-height:1.7;margin-bottom:8px"></div>
+  <div class="factions">
+    <button class="btn btn-ghost" onclick="closeM('modal-buy')">Отмена</button>
+    <button class="btn" onclick="saveBuy()">Сохранить</button>
   </div>
 </div>
 </div>
@@ -3227,6 +3271,109 @@ function invSummary(){
     `Результат: <b style="color:${pnl>=0?'var(--green)':'var(--red)'}">${pnl>=0?'+':''}${fmt(pnl,cur)} (${pct.toFixed(1)}%)</b>`+
     (p.realized?`<br>Зафиксировано продажами: <b style="color:${p.realized>=0?'var(--green)':'var(--red)'}">${p.realized>=0?'+':''}${fmt(p.realized,cur)}</b>`:'')+
     (bad?'<br><b style="color:var(--red)">Продаж больше, чем куплено</b>':'');
+}
+// ===== ПОКУПКА / ПРОДАЖА БУМАГИ С БРОКЕРСКОГО СЧЁТА =====
+let _buyBrokerId=null,_bt={};
+function openBuyModal(brokerId,type){
+  const b=S.assets.find(x=>x.id===brokerId);
+  if(!b)return;
+  _buyBrokerId=brokerId;
+  _bt={type:type||'buy',date:today(),qty:'',price:'',pct:_lastMarkup(),buy:'',accId:'asset:'+brokerId};
+  document.getElementById('buy-type').value=_bt.type;
+  document.getElementById('buy-date').value=_bt.date;
+  ['buy-qty','buy-price','buy-eff','buy-name'].forEach(i=>document.getElementById(i).value='');
+  document.getElementById('buy-pct').value=_bt.pct;
+  document.getElementById('buy-kind').value='invest_stock';
+  buyFillPos();
+  buyTypeChange();
+  openM('modal-buy');
+}
+function buyFillPos(selId){
+  const b=S.assets.find(x=>x.id===_buyBrokerId);
+  const cur=b.currency||'RUB';
+  const sell=_bt.type==='sell';
+  const pos=S.assets.filter(a=>a.assetType&&a.assetType.startsWith('invest')&&(a.currency||'RUB')===cur&&(!sell||(a.qty||0)>0));
+  const sel=document.getElementById('buy-pos');
+  sel.innerHTML=(sell?'':'<option value="">➕ Новая бумага</option>')+pos.map(a=>`<option value="${a.id}"${a.id===selId?' selected':''}>${a.name} (${a.qty||0} шт)</option>`).join('');
+  if(sell&&!pos.length)sel.innerHTML='<option value="">Нет бумаг для продажи</option>';
+}
+function buyTypeChange(){
+  _bt.type=document.getElementById('buy-type').value;
+  const sell=_bt.type==='sell';
+  document.getElementById('buy-title').textContent=sell?'Продажа бумаги':'Покупка бумаги';
+  document.getElementById('buy-pct-l').textContent=sell?'Вычет, %':'Надбавка, %';
+  document.getElementById('buy-eff-l').textContent=sell?'Цена продажи':'Цена покупки';
+  buyFillPos();
+  buyPosChange();
+}
+function buyPosChange(){
+  const v=document.getElementById('buy-pos').value;
+  document.getElementById('buy-new-fields').style.display=v?'none':'';
+  if(_bt.price!==''&&+_bt.price>0)_bt.buy=_effPrice(_bt);
+  buyRefresh();
+}
+function buyEdit(field,v){
+  _bt[field]=v;
+  if(+_bt.price>0)_bt.buy=_effPrice(_bt);else _bt.buy='';
+  if(field==='pct'){try{localStorage.setItem('inv_markup',String(+v||0));}catch(e){}}
+  document.getElementById('buy-eff').value=_bt.buy===''?'':_bt.buy;
+  buyRefresh();
+}
+function buyEffEdit(v){
+  _bt.buy=v;
+  const pr=+_bt.price||0,bp=+v||0;
+  if(pr>0&&bp>0){
+    _bt.pct=Math.round((_bt.type==='sell'?(1-bp/pr):(bp/pr-1))*100*10000)/10000;
+    document.getElementById('buy-pct').value=_bt.pct;
+  }
+  buyRefresh();
+}
+function buyRefresh(){
+  const el=document.getElementById('buy-sum');
+  const b=S.assets.find(x=>x.id===_buyBrokerId);
+  if(!b||!el)return;
+  const cur=b.currency||'RUB';
+  const bal=calcBalance('asset:'+b.id);
+  document.getElementById('buy-broker-info').textContent='Брокерский счёт «'+b.name+'» · остаток '+fmt(bal,cur);
+  const t=_tradeFromForm(_bt);
+  if(!(t.qty>0&&t.price>0)){el.innerHTML='<span style="color:var(--text3)">Введите количество и цену лота</span>';return;}
+  const sell=t.type==='sell';
+  const total=t.qty*t.buy;
+  const after=bal+(sell?total:-total);
+  el.innerHTML=`${sell?'Получите':'Потратите'}: <b>${fmt(total,cur)}</b> (лот ${fmt(t.qty*t.price,cur)} ${sell?'−':'+'} ${fmt(Math.abs(t.fee),cur)})<br>`+
+    `Остаток на брокерском после: <b style="color:${after<0?'var(--red)':'var(--text1)'}">${fmt(after,cur)}</b>`;
+}
+async function saveBuy(){
+  const b=S.assets.find(x=>x.id===_buyBrokerId);
+  if(!b)return;
+  const cur=b.currency||'RUB';
+  const t=_tradeFromForm(_bt);
+  if(!(t.qty>0&&t.price>0))return alert('Введите количество и цену лота');
+  const posId=document.getElementById('buy-pos').value;
+  let asset=posId?S.assets.find(x=>x.id===posId):null;
+  if(!asset){
+    const name=document.getElementById('buy-name').value.trim();
+    if(!name)return alert('Введите название бумаги');
+    if(t.type==='sell')return alert('Выберите бумагу для продажи');
+    asset={name,assetType:document.getElementById('buy-kind').value,currency:cur,cur:t.price,trades:[]};
+  }
+  const trades=[...(asset.trades||[])];
+  // позиция, созданная до появления сделок, превращается в «начальную» сделку
+  if(!trades.length&&asset.qty){trades.push({id:_tid(),type:'buy',date:'',qty:asset.qty,price:asset.buy,pct:0,buy:asset.buy,fee:0,accId:'',legacy:true});}
+  trades.push(t);
+  if(!invTradesValid(trades))return alert('Продаж больше, чем куплено');
+  if(t.type==='buy'){
+    const need=t.qty*t.buy,bal=calcBalance('asset:'+b.id);
+    if(need>bal&&!await askYes('На брокерском счёте '+fmt(bal,cur)+', а нужно '+fmt(need,cur)+'. Остаток уйдёт в минус. Продолжить?'))return;
+  }
+  asset.trades=trades;
+  asset.cur=t.price; // последняя цена лота = текущая цена
+  syncInvestAsset(asset);
+  await save('assets',asset);
+  closeM('modal-buy');
+  renderAssets();renderDashboard();
+  if(typeof renderAccounts==='function')renderAccounts();
+  if(typeof renderDetailTxs==='function'&&document.getElementById('dd-tx-list'))try{openDetailDrawer('asset',b.id);}catch(e){}
 }
 function openAssetModal(id){
   document.getElementById('ast-id').value=id||'';
@@ -8182,6 +8329,14 @@ function _fillDrawerHeader(){
       balSubEl.textContent=(pnl>=0?'+':'')+fmt(pnl,cur)+' ('+pct.toFixed(1)+'%) · вложено '+fmt(a.buyTotal||0,cur);
       actEl.innerHTML=`
         <button class="btn btn-sm" style="flex:1;background:rgba(16,185,129,.15);color:var(--green)" onclick="closeDetailDrawer();openAssetModal('${id}');addInvTrade()">+ Сделка</button>
+        <button class="btn btn-sm" style="flex:1;background:var(--bg3);color:var(--text2)" onclick="closeDetailDrawer();openAssetModal('${id}')">✏️ Изменить</button>`;
+    } else if(a.assetType==='broker'){
+      balEl.textContent=fmt(calcBalance('asset:'+a.id),cur);
+      balEl.style.color='var(--purple)';
+      balSubEl.textContent='Свободные деньги · не входят в «Доступно»';
+      actEl.innerHTML=`
+        <button class="btn btn-sm" style="flex:1;background:rgba(16,185,129,.15);color:var(--green)" onclick="closeDetailDrawer();openBuyModal('${id}','buy')">🛒 Купить</button>
+        <button class="btn btn-sm" style="flex:1;background:rgba(248,113,113,.12);color:var(--red)" onclick="closeDetailDrawer();openBuyModal('${id}','sell')">💰 Продать</button>
         <button class="btn btn-sm" style="flex:1;background:var(--bg3);color:var(--text2)" onclick="closeDetailDrawer();openAssetModal('${id}')">✏️ Изменить</button>`;
     } else {
     const total=calcBalance('asset:'+a.id);
