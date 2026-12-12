@@ -21,9 +21,5 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - name: Diagnostic - CORS headers (temporary)
-        run: |
-          curl -sI -H 'Origin: https://nikita-andre-ru.github.io' https://uzse.uz/isu_infos/STK/ | grep -iE '^(HTTP|access-control|vary|content-type)' || true
-          curl -s -o /dev/null -w 'options: %{http_code}\n' -X OPTIONS -H 'Origin: https://nikita-andre-ru.github.io' -H 'Access-Control-Request-Method: GET' https://uzse.uz/isu_infos/STK/ || true
       - name: Fetch UZSE quotes -> Supabase
         run: python scripts/uzse_quotes.py

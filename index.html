@@ -393,6 +393,10 @@ body{background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSy
     <button class="ibtn" id="ast-sort-btn-type" onclick="setAstSort('type')" style="font-size:11px;padding:4px 10px;border-radius:6px">По типу</button>
     <button class="ibtn" id="ast-sort-btn-manual" onclick="setAstSort('manual')" style="font-size:11px;padding:4px 10px;border-radius:6px">✋ Вручную</button>
   </div>
+  <div style="display:flex;align-items:center;gap:8px;margin-bottom:10px">
+    <button class="btn btn-sm" id="quotes-btn" onclick="refreshQuotes()">🔄 Котировки</button>
+    <span id="quotes-status" style="font-size:11px;color:var(--text3)"></span>
+  </div>
   <div id="assets-list"></div>
   <div id="assets-total-card" style="display:none;background:linear-gradient(135deg,rgba(99,102,241,.1),rgba(99,102,241,.05));border:1px solid rgba(99,102,241,.25);border-radius:14px;padding:16px;margin-top:12px">
     <div id="assets-total-rows"></div>
@@ -657,7 +661,7 @@ body{background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSy
       </div>
       <div style="display:flex;justify-content:space-between;align-items:center">
         <span style="color:var(--text2)">Версия:</span>
-        <span style="color:var(--text2)">1.8.0</span>
+        <span style="color:var(--text2)">1.9.0</span>
       </div>
     </div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">
@@ -966,7 +970,7 @@ body{background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSy
   </div>
   <!-- Invest fields -->
   <div id="ast-invest-fields" style="display:none">
-    <div class="fg"><label class="fl">Тикер</label><input class="fi" id="ast-inv-ticker" list="uzse-tickers" placeholder="SQBN" style="text-transform:uppercase" onchange="tickerPicked('ast')" autocomplete="off"></div>
+    <div class="fg"><label class="fl">Тикер</label><input class="fi" id="ast-inv-ticker" list="uzse-tickers" placeholder="SQBN" style="text-transform:uppercase" oninput="tickerPicked('ast')" onchange="tickerPicked('ast')" autocomplete="off"></div>
     <div class="fr">
       <div class="fg"><label class="fl">Валюта</label>
         <select class="fi" id="ast-inv-currency" onchange="renderInvTrades()">
@@ -1010,7 +1014,7 @@ body{background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSy
   <div id="buy-new-fields">
     <div class="fr">
       <div class="fg"><label class="fl">Название</label><input class="fi" id="buy-name" placeholder="Сквер Банк, ОФЗ 26238"></div>
-      <div class="fg"><label class="fl">Тикер</label><input class="fi" id="buy-ticker" list="uzse-tickers" placeholder="SQBN" style="text-transform:uppercase" onchange="tickerPicked('buy')" autocomplete="off"></div>
+      <div class="fg"><label class="fl">Тикер</label><input class="fi" id="buy-ticker" list="uzse-tickers" placeholder="SQBN" style="text-transform:uppercase" oninput="tickerPicked('buy')" onchange="tickerPicked('buy')" autocomplete="off"></div>
     </div>
     <div class="fr">
       <div class="fg"><label class="fl">Тип</label>
@@ -3286,6 +3290,7 @@ async function loadQuotes(){
     if(d&&d.items)_quotes=d;
   }catch(e){console.warn('loadQuotes',e);}
   fillTickerList();
+  setQuotesStatus();
   return _quotes;
 }
 function findQuote(ticker){
@@ -3310,22 +3315,64 @@ async function applyQuotes(){
   }
   if(changed){renderAssets();renderDashboard();}
 }
-// выбрали тикер из справочника: подставляем название, тип и цену
+// ввели/выбрали тикер из справочника: подставляем название и тип (цены вводятся вручную)
+let _autoName={};
 function tickerPicked(kind){ // kind: 'buy' | 'ast'
   const q=findQuote(document.getElementById(kind==='buy'?'buy-ticker':'ast-inv-ticker').value);
   if(!q)return;
   const nameEl=document.getElementById(kind==='buy'?'buy-name':'ast-name');
-  if(nameEl&&!nameEl.value.trim())nameEl.value=q.name||'';
-  if(kind==='buy'){
-    document.getElementById('buy-kind').value=q.kind==='BND'?'invest_bond':'invest_stock';
-    const pr=quotePrice(q)||(q.kind==='BND'?q.face:null);
-    if(pr&&!+_bt.price){document.getElementById('buy-price').value=pr;buyEdit('price',String(pr));}
-  }else{
-    document.getElementById('ast-type').value=q.kind==='BND'?'invest_bond':'invest_stock';
-    const pr=quotePrice(q);
-    const ce=document.getElementById('ast-inv-cur');
-    if(pr&&ce&&!ce.value)ce.value=pr;
-    invSummary();
+  // не затираем название, которое пользователь ввёл сам
+  if(nameEl&&(!nameEl.value.trim()||nameEl.value===_autoName[kind])){nameEl.value=q.name||'';_autoName[kind]=nameEl.value;}
+  const typeEl=document.getElementById(kind==='buy'?'buy-kind':'ast-type');
+  if(typeEl)typeEl.value=q.kind==='BND'?'invest_bond':'invest_stock';
+  if(kind==='ast')astTypeChange();
+}
+function setQuotesStatus(txt){
+  const el=document.getElementById('quotes-status');
+  if(!el)return;
+  el.textContent=txt!=null?txt:(_quotes.updated?'котировки UZSE: '+new Date(_quotes.updated).toLocaleString('ru-RU',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}):'котировок пока нет');
+}
+// обновление по запросу: запускаем сбор котировок в GitHub Actions (нужен токен, хранится только на устройстве)
+async function refreshQuotes(){
+  const btn=document.getElementById('quotes-btn');
+  if(btn)btn.disabled=true;
+  try{
+    let tok='';try{tok=localStorage.getItem('gh_token')||'';}catch(e){}
+    if(!tok){
+      tok=(prompt('Чтобы обновлять котировки по запросу, вставьте GitHub-токен (fine-grained, репозиторий finance-app, право Actions: Read and write). Он сохранится только на этом устройстве. Оставьте пустым, чтобы просто перечитать последние котировки.')||'').trim();
+      if(tok){try{localStorage.setItem('gh_token',tok);}catch(e){}}
+    }
+    const before=_quotes.updated;
+    if(tok){
+      setQuotesStatus('запрашиваю котировки…');
+      const r=await fetch('https://api.github.com/repos/nikita-andre-ru/finance-app/actions/workflows/quotes.yml/dispatches',{
+        method:'POST',
+        headers:{Authorization:'Bearer '+tok,Accept:'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'},
+        body:JSON.stringify({ref:'main'})
+      });
+      if(r.status===204){
+        for(let i=0;i<14;i++){
+          await new Promise(res=>setTimeout(res,5000));
+          await loadQuotes();
+          if(_quotes.updated!==before)break;
+        }
+        if(_quotes.updated===before)alert('Котировки запрошены, но пока не обновились. Попробуйте ещё раз через минуту.');
+      }else{
+        if([401,403,404].includes(r.status)){try{localStorage.removeItem('gh_token');}catch(e){}}
+        alert('GitHub не принял токен (код '+r.status+'). Токен сброшен, нажмите кнопку ещё раз и введите новый.');
+        await loadQuotes();
+      }
+    }else{
+      await loadQuotes();
+    }
+    await applyQuotes();
+    renderAssets();
+  }catch(e){
+    console.warn('refreshQuotes',e);
+    alert('Не удалось обновить котировки: '+e.message);
+  }finally{
+    if(btn)btn.disabled=false;
+    setQuotesStatus();
   }
 }
 // ===== ПОКУПКА / ПРОДАЖА БУМАГИ С БРОКЕРСКОГО СЧЁТА =====
@@ -3391,7 +3438,7 @@ function buyRefresh(){
   const cur=b.currency||'RUB';
   const bal=calcBalance('asset:'+b.id);
   const srcEl=document.getElementById('buy-src');
-  if(srcEl)srcEl.innerHTML=_quotes.updated?'Справочник и цены: <a href="https://uzse.uz" target="_blank" rel="noopener" style="color:var(--text3)">uzse.uz</a> · обновлено '+new Date(_quotes.updated).toLocaleString('ru-RU',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}):'';
+  if(srcEl)srcEl.innerHTML=_quotes.updated?'Справочник UZSE обновлён '+new Date(_quotes.updated).toLocaleString('ru-RU',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}):'';
   document.getElementById('buy-broker-info').textContent='Брокерский счёт «'+b.name+'» · остаток '+fmt(bal,cur);
   const t=_tradeFromForm(_bt);
   if(!(t.qty>0&&t.price>0)){el.innerHTML='<span style="color:var(--text3)">Введите количество и цену лота</span>';return;}
@@ -3593,7 +3640,7 @@ function renderAssets(){
     assets.sort((a,b)=>{const ai=S.astOrder.indexOf(a.id),bi=S.astOrder.indexOf(b.id);return (ai<0?999:ai)-(bi<0?999:bi);});
   }
   const isManualAst=_astSort==='manual';
-  el.innerHTML=assets.map(a=>{
+  const _card=a=>{
     if(a.assetType==='broker'){
       const cur=a.currency||'RUB';
       const bal=calcBalance('asset:'+a.id);
@@ -3655,11 +3702,11 @@ function renderAssets(){
         <div class="ii" style="background:#1f1535">${typeI[a.assetType]||'📈'}</div>
         <div class="iinfo">
           <div class="iname">${a.name}${a.ticker?' <span class="b b-blue">'+a.ticker+'</span>':''} <span class="at-badge">${typeL[a.assetType]||a.assetType}</span></div>
-          <div class="isub">${a.qty||0} шт · лот ${fmtP(a.buyLot||a.buy||0,cur)} · покупка ${fmtP(a.buy||0,cur)}${a.trades&&a.trades.length>1?' · сделок: '+a.trades.length:''}</div>
+          <div class="isub">${a.qty||0} шт · ср. покупка ${fmtP(a.buy||0,cur)} · сейчас ${fmtP(a.cur||0,cur)}${a.trades&&a.trades.length>1?' · сделок: '+a.trades.length:''}</div>
         </div>
         <div>
           <div class="iamt c-purple">${fmt(a.curTotal||0,cur)}</div>
-          <div style="font-size:11px;text-align:right;color:${pnl>=0?'var(--green)':'var(--red)'}">${pnl>=0?'+':''}${fmt(pnl,cur)} (${pp}%)</div>
+          <div style="font-size:11px;text-align:right;color:${pnl>=0?'var(--green)':'var(--red)'}">${pnl>=0?'+':''}${fmt(pnl,cur)} · ${pnl>=0?'+':''}${pp}%</div>
         </div>
         <div class="ibtns" onclick="event.stopPropagation()">
           <button class="ibtn" onclick="openAssetModal('${a.id}')" title="Редактировать">✏️</button>
@@ -3667,7 +3714,17 @@ function renderAssets(){
         </div>
       </div>`;
     }
-  }).join('');
+  };
+  const _isSav=a=>a.assetType==='deposit'||a.assetType==='savings';
+  const savL=assets.filter(_isSav),secL=assets.filter(a=>!_isSav(a));
+  const _hdr=(t,sub)=>`<div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin:14px 0 6px;padding:0 2px"><span style="font-size:13px;font-weight:700;color:var(--text2)">${t}</span><span style="font-size:11px;color:var(--text3);text-align:right">${sub||''}</span></div>`;
+  // итог по бумагам (в рублёвом эквиваленте): вложено / сейчас / результат
+  const pos=secL.filter(a=>a.assetType&&a.assetType.startsWith('invest'));
+  const costR=pos.reduce((x,a)=>x+toRUB(a.buyTotal||0,a.currency||'RUB'),0);
+  const nowR=pos.reduce((x,a)=>x+toRUB(a.curTotal||0,a.currency||'RUB'),0);
+  const secSub=pos.length&&costR?`вложено ${fmt(costR,'RUB')} · сейчас ${fmt(nowR,'RUB')} · <span style="color:${nowR>=costR?'var(--green)':'var(--red)'}">${nowR>=costR?'+':''}${fmt(nowR-costR,'RUB')} (${((nowR-costR)/costR*100).toFixed(1)}%)</span>`:'';
+  el.innerHTML=(savL.length?_hdr('💰 Накопительные',savL.length+' шт.')+savL.map(_card).join(''):'')+
+    (secL.length?_hdr('📈 Брокер и ценные бумаги',secSub)+secL.map(_card).join(''):'');
   if(isManualAst)_initDnd(el,'assets');
   // Remove legacy fix button if present
   const _fixAstDiv=document.getElementById('ast-fix-btn');
