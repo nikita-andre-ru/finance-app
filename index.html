@@ -661,7 +661,7 @@ body{background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSy
       </div>
       <div style="display:flex;justify-content:space-between;align-items:center">
         <span style="color:var(--text2)">Версия:</span>
-        <span style="color:var(--text2)">1.9.2</span>
+        <span style="color:var(--text2)">1.9.3</span>
       </div>
     </div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">
@@ -4604,7 +4604,7 @@ function renderPayoffOrder(){
       id:c.id, name:c.name, origBal:toRUB(c.balance,c.currency||'RUB'),
       bal:toRUB(c.balance,c.currency||'RUB'),
       pmt:toRUB(c.payment,c.currency||'RUB'),
-      rate:(c.rate||0)/100, done:false, closedAt:0, intPaid:0
+      rate:(c.rate||0)/100, done:false, closedAt:0, startAt:0, intPaid:0
     }));
     let totalInt=0, month=0, maxM=360, extra=extraStart;
     // Track per-item months and interest
@@ -4616,11 +4616,15 @@ function renderPayoffOrder(){
         if(x.bal<=0)return;
         const int=x.bal*x.rate/12;
         totalInt+=int; x.intPaid+=int;
-        x.bal=Math.max(0,x.bal-(x.pmt-int));
+        x.bal=Math.max(0,x.bal+int-Math.min(x.pmt,x.bal+int));
       });
-      // 2. Apply extra to current target (first open)
-      const target=items.find(x=>x.bal>0);
-      if(target&&extra>0)target.bal=Math.max(0,target.bal-extra);
+      // 2. Допплатёж идёт на первый открытый кредит; излишек переходит на следующий
+      let rest=extra;
+      for(const x of items){
+        if(rest<=0)break;
+        if(x.bal<=0)continue;
+        const pay=Math.min(x.bal,rest);x.bal-=pay;rest-=pay;
+      }
       // 3. Cascade: closed debts free their payment * cascPct
       items.forEach(x=>{
         if(x.bal<=0&&!x.done){
@@ -4628,6 +4632,8 @@ function renderPayoffOrder(){
           cascadePool+=x.pmt*pct;
         }
       });
+      // этап кредита начинается, когда закрыты все кредиты перед ним
+      items.forEach((x,k)=>{if(x.startAt===0&&k>0&&items.slice(0,k).every(y=>y.done))x.startAt=month;});
       extra+=cascadePool; // grows each time a debt closes
     }
     return{months:month,interest:Math.round(totalInt),items};
@@ -4692,6 +4698,8 @@ function renderPayoffOrder(){
       // From detailed simulation: when does this debt close, what's its interest
       const info=infoById[c.id];
       const moWith=info?.closedAt||moBase;
+      const stStart=i===0?0:(info?.startAt||0);
+      const stLen=Math.max(0,moWith-stStart);
       const intWith=Math.round(info?.intPaid||0);
       const intBaseEst=Math.round(moBase>0?bal*rate/12*(moBase*(1+1/moBase)/2):0);
       const savedI=Math.max(0,intBaseEst-intWith);
@@ -4722,11 +4730,14 @@ function renderPayoffOrder(){
           </div>
           <div>
             <div style="color:var(--text3);margin-bottom:2px">Без доп. платежа</div>
-            <div style="color:var(--text)">${moBase>0?moBase+' мес.':'?'}</div>
+            <div style="color:var(--text)">закроется через ${moBase>0?moBase+' мес.':'?'}</div>
           </div>
           <div>
-            <div style="color:var(--green);margin-bottom:2px">С доп. платежом</div>
-            <div style="color:var(--green);font-weight:600">${moWith>0?moWith+' мес.':'?'}${moBase>0&&moWith<moBase?` <span style="font-size:10px">−${moBase-moWith}</span>`:''}</div>
+            <div style="color:var(--green);margin-bottom:2px">По стратегии</div>
+            <div style="color:var(--green);font-weight:600">через ${moWith>0?moWith+' мес.':'?'}${moBase>0&&moWith<moBase?` <span style="font-size:10px">−${moBase-moWith}</span>`:''}</div>
+          </div>
+          <div style="grid-column:1/-1;padding:5px 8px;background:rgba(255,255,255,.04);border-radius:6px">
+            <span style="color:var(--text3)">Этап ${i+1}:</span> ${i===0?'гасим с сегодняшнего дня':'начнём гасить через '+stStart+' мес.'} → закрытие через ${moWith} мес. · <b>этап ${stLen} мес.</b>
           </div>
           ${intM>0?`<div style="grid-column:1/-1">
             <div style="color:var(--text3);margin-bottom:2px">Проценты в мес.</div>
