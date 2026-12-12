@@ -661,7 +661,7 @@ body{background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSy
       </div>
       <div style="display:flex;justify-content:space-between;align-items:center">
         <span style="color:var(--text2)">Версия:</span>
-        <span style="color:var(--text2)">1.9.0</span>
+        <span style="color:var(--text2)">1.9.1</span>
       </div>
     </div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">
@@ -1386,6 +1386,15 @@ function fmtP(n,cur='RUB'){
   const v=new Intl.NumberFormat('ru-RU',{maximumFractionDigits:2}).format(n);
   return cur==='USD'?s+v:v+' '+s;
 }
+// Цена строго с 2 знаками после запятой (для сделок и истории внутри актива)
+function fmtP2(n,cur='RUB'){
+  if(n==null||isNaN(n))return'—';
+  const s=CUR_SYM[cur]||cur;
+  const v=new Intl.NumberFormat('ru-RU',{minimumFractionDigits:2,maximumFractionDigits:2}).format(n);
+  return cur==='USD'?s+v:v+' '+s;
+}
+// строка с числом: оставляем не больше 2 знаков после запятой
+function _r2(v){const s=String(v);const m=s.match(/^(-?\d*)\.(\d+)$/);return m&&m[2].length>2?String(Math.round(parseFloat(s)*100)/100):s;}
 // Convert to RUB for dashboard totals
 function toRUB(amount,cur){
   if(cur==='RUB')return amount;
@@ -3180,11 +3189,11 @@ function _tid(){return 't'+Date.now().toString(36)+Math.random().toString(36).sl
 function _lastMarkup(){try{const v=parseFloat(localStorage.getItem('inv_markup'));return isNaN(v)?1:v;}catch(e){return 1;}}
 function _newTrade(){return{id:_tid(),type:'buy',date:today(),qty:'',price:'',pct:_lastMarkup(),buy:'',accId:''};}
 // цена покупки/продажи с надбавкой: покупка дороже лота, продажа дешевле
-function _effPrice(t){const pr=+t.price||0,pc=+t.pct||0;return Math.round(pr*(t.type==='sell'?1-pc/100:1+pc/100)*10000)/10000;}
-function _trUpd(i){
+function _effPrice(t){const pr=+t.price||0,pc=+t.pct||0;return Math.round(pr*(t.type==='sell'?1-pc/100:1+pc/100)*100)/100;}
+function _trUpd(i,setBuy){
   const t=_invTrades[i];
   const b=document.getElementById('tb-'+i),sp=document.getElementById('ts-'+i);
-  if(b)b.value=t.buy===''?'':t.buy;
+  if(b&&setBuy)b.value=t.buy===''?'':(+t.buy).toFixed(2);
   if(sp){const q=+t.qty||0,bp=+t.buy||0;sp.textContent=q&&bp?(t.type==='sell'?'Получите: ':'Потратите: ')+fmt(q*bp,document.getElementById('ast-inv-currency')?.value||'RUB'):'';}
   invSummary();
 }
@@ -3193,17 +3202,20 @@ function trEdit(i,field,v){
   const t=_invTrades[i];t[field]=v;
   if(+t.price>0){t.buy=_effPrice(t);}else t.buy='';
   if(field==='pct'){try{localStorage.setItem('inv_markup',String(+v||0));}catch(e){}}
-  _trUpd(i);
+  _trUpd(i,true);
 }
 // правим цену покупки вручную — пересчитываем %
 function trBuyEdit(i,v){
-  const t=_invTrades[i];t.buy=v;
+  const t=_invTrades[i];
+  const r=_r2(v);
+  if(r!==v){const be=document.getElementById('tb-'+i);if(be)be.value=r;}
+  v=r;t.buy=v;
   const pr=+t.price||0,bp=+v||0;
   if(pr>0&&bp>0){
     t.pct=Math.round((t.type==='sell'?(1-bp/pr):(bp/pr-1))*100*10000)/10000;
     const pe=document.getElementById('tp-'+i);if(pe)pe.value=t.pct;
   }
-  _trUpd(i);
+  _trUpd(i,false);
 }
 function trType(i,v){
   const t=_invTrades[i];t.type=v;
@@ -3246,7 +3258,7 @@ function renderInvTrades(){
         <input class="fi" id="tp-${i}" type="number" step="any" placeholder="${sell?'Вычет %':'Надбавка %'}" value="${t.pct??''}" style="flex:.7" oninput="trEdit(${i},'pct',this.value)">
       </div>
       <div style="display:flex;gap:6px;align-items:center">
-        <input class="fi" id="tb-${i}" type="number" step="any" placeholder="${sell?'Цена продажи':'Цена покупки'}" value="${t.buy??''}" style="flex:1" oninput="trBuyEdit(${i},this.value)">
+        <input class="fi" id="tb-${i}" type="number" step="any" placeholder="${sell?'Цена продажи':'Цена покупки'}" value="${t.buy===''||t.buy==null?'':(+t.buy).toFixed(2)}" style="flex:1" oninput="trBuyEdit(${i},this.value)">
         <span id="ts-${i}" style="flex:1;font-size:12px;color:var(--text2)">${q&&bp?(sell?'Получите: ':'Потратите: ')+fmt(q*bp,cur):''}</span>
       </div>
       ${brokers.length?`<select class="fi" onchange="_invTrades[${i}].accId=this.value;invSummary()">
@@ -3260,7 +3272,7 @@ function renderInvTrades(){
 // сделка из формы -> запись (fee = переплата/недополучение относительно цены лота)
 function _tradeFromForm(t){
   const qty=+t.qty||0,price=+t.price||0;
-  const buy=+t.buy||_effPrice(t)||price;
+  const buy=Math.round((+t.buy||_effPrice(t)||price)*100)/100;
   const sell=t.type==='sell';
   const fee=Math.round(qty*(sell?price-buy:buy-price)*100)/100;
   return{id:t.id||_tid(),type:sell?'sell':'buy',date:t.date||'',qty,price,pct:+t.pct||0,buy,fee,accId:t.accId||'',...(t.legacy?{legacy:true}:{})};
@@ -3419,11 +3431,13 @@ function buyEdit(field,v){
   _bt[field]=v;
   if(+_bt.price>0)_bt.buy=_effPrice(_bt);else _bt.buy='';
   if(field==='pct'){try{localStorage.setItem('inv_markup',String(+v||0));}catch(e){}}
-  document.getElementById('buy-eff').value=_bt.buy===''?'':_bt.buy;
+  document.getElementById('buy-eff').value=_bt.buy===''?'':(+_bt.buy).toFixed(2);
   buyRefresh();
 }
 function buyEffEdit(v){
-  _bt.buy=v;
+  const r=_r2(v);
+  if(r!==v)document.getElementById('buy-eff').value=r;
+  v=r;_bt.buy=v;
   const pr=+_bt.price||0,bp=+v||0;
   if(pr>0&&bp>0){
     _bt.pct=Math.round((_bt.type==='sell'?(1-bp/pr):(bp/pr-1))*100*10000)/10000;
@@ -8442,7 +8456,7 @@ function _fillDrawerHeader(){
     subEl.textContent=typeL[a.assetType]+(a.rate?' · '+a.rate+'% год':'');
     if(a.assetType&&a.assetType.startsWith('invest')){
       const pnl=(a.curTotal||0)-(a.buyTotal||0),pct=a.buyTotal?pnl/a.buyTotal*100:0;
-      subEl.textContent=(a.ticker?a.ticker+' · ':'')+typeL[a.assetType]+' · '+(a.qty||0)+' шт · лот '+fmtP(a.buyLot||a.buy||0,cur)+' · покупка '+fmtP(a.buy||0,cur);
+      subEl.textContent=(a.ticker?a.ticker+' · ':'')+typeL[a.assetType]+' · '+(a.qty||0)+' шт · лот '+fmtP2(a.buyLot||a.buy||0,cur)+' · покупка '+fmtP2(a.buy||0,cur);
       balEl.textContent=fmt(a.curTotal||0,cur);
       balEl.style.color='var(--purple)';
       balSubEl.textContent=(pnl>=0?'+':'')+fmt(pnl,cur)+' ('+pct.toFixed(1)+'%) · вложено '+fmt(a.buyTotal||0,cur);
@@ -8554,8 +8568,8 @@ function renderDetailTxs(){
     return{d:t.date||'',h:`<div class="txrow">
       <div style="font-size:17px">${sell?'💰':'🛒'}</div>
       <div style="flex:1;min-width:0">
-        <div style="font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${sell?'Продажа':'Покупка'}${withName?' · '+(a.ticker||a.name):''}: ${t.qty} × ${fmtP(t.price,cur)}</div>
-        <div class="txcat">${t.legacy?'Начальная позиция':fmtD(t.date)}${t.fee?' · '+(sell?'вычет ':'надбавка ')+(t.pct!=null?t.pct+'%':fmtP(t.fee,cur))+' → '+fmtP(t.buy||t.price,cur):''}</div>
+        <div style="font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${sell?'Продажа':'Покупка'}${withName?' · '+(a.ticker||a.name):''}: ${t.qty} × ${fmtP2(t.price,cur)}</div>
+        <div class="txcat">${t.legacy?'Начальная позиция':fmtD(t.date)}${t.fee?' · '+(sell?'вычет ':'надбавка ')+(t.pct!=null?(+t.pct).toFixed(2)+'%':fmtP2(t.fee,cur))+' → '+fmtP2(t.buy||t.price,cur):''}</div>
       </div>
       <div style="text-align:right;flex-shrink:0"><div style="font-weight:600;color:${sell?'var(--green)':'var(--text)'}">${sell?'+':'−'}${fmt(sum,cur)}</div></div>
     </div>`};
