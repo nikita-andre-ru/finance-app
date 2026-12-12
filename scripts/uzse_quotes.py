@@ -149,7 +149,7 @@ def parse_bonds(cur, data):
         if not re.match(r'^[A-Z0-9]{12}$', isin):
             continue
         out.append({
-            'isin': isin, 'ticker': (pick(r, 'тикер') or '').strip(), 'name': (pick(r, 'эмитент') or '').strip(),
+            'isin': isin, 'ticker': (pick(r, 'тикер') or '').strip(), 'name': re.sub(r'\s+', ' ', re.sub(r'[<>]', ' ', pick(r, 'эмитент') or '')).strip(),
             'kind': 'BND', 'currency': cur, 'face': num(pick(r, 'номинал')), 'coupon': num(pick(r, 'купон')),
             'maturity': xl_date(pick(r, 'погашения')), 'status': (pick(r, 'статус') or '').strip(),
             'close': None, 'last': None, 'date': None,

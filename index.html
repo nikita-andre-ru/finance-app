@@ -657,7 +657,7 @@ body{background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSy
       </div>
       <div style="display:flex;justify-content:space-between;align-items:center">
         <span style="color:var(--text2)">Версия:</span>
-        <span style="color:var(--text2)">1.7.1</span>
+        <span style="color:var(--text2)">1.8.0</span>
       </div>
     </div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">
@@ -966,7 +966,7 @@ body{background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSy
   </div>
   <!-- Invest fields -->
   <div id="ast-invest-fields" style="display:none">
-    <div class="fg"><label class="fl">Тикер</label><input class="fi" id="ast-inv-ticker" placeholder="SQBN" style="text-transform:uppercase"></div>
+    <div class="fg"><label class="fl">Тикер</label><input class="fi" id="ast-inv-ticker" list="uzse-tickers" placeholder="SQBN" style="text-transform:uppercase" onchange="tickerPicked('ast')" autocomplete="off"></div>
     <div class="fr">
       <div class="fg"><label class="fl">Валюта</label>
         <select class="fi" id="ast-inv-currency" onchange="renderInvTrades()">
@@ -1010,7 +1010,7 @@ body{background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSy
   <div id="buy-new-fields">
     <div class="fr">
       <div class="fg"><label class="fl">Название</label><input class="fi" id="buy-name" placeholder="Сквер Банк, ОФЗ 26238"></div>
-      <div class="fg"><label class="fl">Тикер</label><input class="fi" id="buy-ticker" placeholder="SQBN" style="text-transform:uppercase"></div>
+      <div class="fg"><label class="fl">Тикер</label><input class="fi" id="buy-ticker" list="uzse-tickers" placeholder="SQBN" style="text-transform:uppercase" onchange="tickerPicked('buy')" autocomplete="off"></div>
     </div>
     <div class="fr">
       <div class="fg"><label class="fl">Тип</label>
@@ -1032,6 +1032,7 @@ body{background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSy
     <div class="fg"><label class="fl" id="buy-eff-l">Цена покупки</label><input class="fi" id="buy-eff" type="number" step="any" oninput="buyEffEdit(this.value)"></div>
   </div>
   <div id="buy-sum" class="cbox" style="font-size:13px;line-height:1.7;margin-bottom:8px"></div>
+  <div id="buy-src" style="font-size:11px;color:var(--text3);margin-bottom:8px"></div>
   <div class="factions">
     <button class="btn btn-ghost" onclick="closeM('modal-buy')">Отмена</button>
     <button class="btn" onclick="saveBuy()">Сохранить</button>
@@ -1767,6 +1768,7 @@ async function _loadFromSupabase(){
   (S.customCats||[]).forEach(c=>{if(c.v&&c.l)CAT_MAP_ALL[c.v]=c.l;});
   (S.transactions||[]).forEach(t=>{if(t.cat==='debt_payment')t.cat='credit';});
   renderAll();
+  loadQuotes().then(applyQuotes).catch(e=>console.warn('quotes',e));
 }
 
 async function save(col,item){
@@ -3276,6 +3278,56 @@ function invSummary(){
     (p.realized?`<br>Зафиксировано продажами: <b style="color:${p.realized>=0?'var(--green)':'var(--red)'}">${p.realized>=0?'+':''}${fmt(p.realized,cur)}</b>`:'')+
     (bad?'<br><b style="color:var(--red)">Продаж больше, чем куплено</b>':'');
 }
+// ===== КОТИРОВКИ UZSE (собирает GitHub Actions в Supabase: quotes/uzse) =====
+let _quotes={items:[],updated:null};
+async function loadQuotes(){
+  try{
+    const d=await sbGet('quotes','uzse');
+    if(d&&d.items)_quotes=d;
+  }catch(e){console.warn('loadQuotes',e);}
+  fillTickerList();
+  return _quotes;
+}
+function findQuote(ticker){
+  const t=(ticker||'').trim().toUpperCase();
+  return t?_quotes.items.find(q=>(q.ticker||'').toUpperCase()===t):null;
+}
+function quotePrice(q){return q?(q.last||q.close||null):null;}
+function fillTickerList(){
+  let dl=document.getElementById('uzse-tickers');
+  if(!dl){dl=document.createElement('datalist');dl.id='uzse-tickers';document.body.appendChild(dl);}
+  dl.innerHTML=_quotes.items.map(q=>`<option value="${q.ticker}">${q.name||''}${q.kind==='BND'?' · облигация':''}${q.currency&&q.currency!=='UZS'?' · '+q.currency:''}</option>`).join('');
+}
+// обновляем текущую цену позиций по котировкам (только акции, у облигаций цены на сайте нет)
+async function applyQuotes(){
+  let changed=0;
+  for(const a of (S.assets||[])){
+    if(!(a.assetType&&a.assetType.startsWith('invest'))||!a.ticker)continue;
+    const q=findQuote(a.ticker),pr=quotePrice(q);
+    if(!q||q.kind!=='STK'||!pr||pr===a.cur)continue;
+    a.cur=pr;syncInvestAsset(a);
+    await save('assets',a);changed++;
+  }
+  if(changed){renderAssets();renderDashboard();}
+}
+// выбрали тикер из справочника: подставляем название, тип и цену
+function tickerPicked(kind){ // kind: 'buy' | 'ast'
+  const q=findQuote(document.getElementById(kind==='buy'?'buy-ticker':'ast-inv-ticker').value);
+  if(!q)return;
+  const nameEl=document.getElementById(kind==='buy'?'buy-name':'ast-name');
+  if(nameEl&&!nameEl.value.trim())nameEl.value=q.name||'';
+  if(kind==='buy'){
+    document.getElementById('buy-kind').value=q.kind==='BND'?'invest_bond':'invest_stock';
+    const pr=quotePrice(q)||(q.kind==='BND'?q.face:null);
+    if(pr&&!+_bt.price){document.getElementById('buy-price').value=pr;buyEdit('price',String(pr));}
+  }else{
+    document.getElementById('ast-type').value=q.kind==='BND'?'invest_bond':'invest_stock';
+    const pr=quotePrice(q);
+    const ce=document.getElementById('ast-inv-cur');
+    if(pr&&ce&&!ce.value)ce.value=pr;
+    invSummary();
+  }
+}
 // ===== ПОКУПКА / ПРОДАЖА БУМАГИ С БРОКЕРСКОГО СЧЁТА =====
 let _buyBrokerId=null,_bt={};
 function openBuyModal(brokerId,type){
@@ -3338,6 +3390,8 @@ function buyRefresh(){
   if(!b||!el)return;
   const cur=b.currency||'RUB';
   const bal=calcBalance('asset:'+b.id);
+  const srcEl=document.getElementById('buy-src');
+  if(srcEl)srcEl.innerHTML=_quotes.updated?'Справочник и цены: <a href="https://uzse.uz" target="_blank" rel="noopener" style="color:var(--text3)">uzse.uz</a> · обновлено '+new Date(_quotes.updated).toLocaleString('ru-RU',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}):'';
   document.getElementById('buy-broker-info').textContent='Брокерский счёт «'+b.name+'» · остаток '+fmt(bal,cur);
   const t=_tradeFromForm(_bt);
   if(!(t.qty>0&&t.price>0)){el.innerHTML='<span style="color:var(--text3)">Введите количество и цену лота</span>';return;}
