@@ -20,10 +20,25 @@ BOND_XLSX = [('UZS', 'https://uzse.uz/bonds-uzs.xlsx?locale=ru'), ('USD', 'https
 UA = 'Mozilla/5.0 (compatible; finance-app-quotes/1.0; personal use)'
 
 
+def _get(url, timeout, accept_lang=True):
+    import time
+    last = None
+    for attempt in range(1, 5):  # сайт иногда не отвечает — повторяем
+        try:
+            headers = {'User-Agent': UA}
+            if accept_lang:
+                headers['Accept-Language'] = 'ru,en;q=0.8'
+            with urllib.request.urlopen(urllib.request.Request(url, headers=headers), timeout=timeout) as r:
+                return r.read()
+        except Exception as e:
+            last = e
+            print(f'  попытка {attempt} не удалась для {url}: {e!r}')
+            time.sleep(5 * attempt)
+    raise last
+
+
 def fetch(url):
-    req = urllib.request.Request(url, headers={'User-Agent': UA, 'Accept-Language': 'ru,en;q=0.8'})
-    with urllib.request.urlopen(req, timeout=40) as r:
-        return r.read().decode('utf-8', 'replace')
+    return _get(url, 30).decode('utf-8', 'replace')
 
 
 def num(s):
@@ -73,9 +88,7 @@ def parse(kind, page):
 
 
 def fetch_bytes(url):
-    req = urllib.request.Request(url, headers={'User-Agent': UA})
-    with urllib.request.urlopen(req, timeout=60) as r:
-        return r.read()
+    return _get(url, 40, False)
 
 
 def read_xlsx(data):
@@ -157,7 +170,11 @@ def sb_upsert(doc_id, data):
 def main():
     allitems = []
     for kind, url in PAGES:
-        page = fetch(url)
+        try:
+            page = fetch(url)
+        except Exception as e:
+            print(f'{kind}: не удалось загрузить: {e!r}')
+            continue
         items = parse(kind, page)
         print(f'{kind}: {len(page)} bytes, parsed {len(items)} items')
         hrefs = sorted({re.sub(r'isu_cd=[A-Z0-9]+', 'isu_cd=*', h) for h in re.findall(r'href="([^"]*isu_cd=[^"]*)"', page)})
