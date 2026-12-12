@@ -661,7 +661,7 @@ body{background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSy
       </div>
       <div style="display:flex;justify-content:space-between;align-items:center">
         <span style="color:var(--text2)">Версия:</span>
-        <span style="color:var(--text2)">1.9.1</span>
+        <span style="color:var(--text2)">1.9.2</span>
       </div>
     </div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">
@@ -980,7 +980,7 @@ body{background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSy
           <option value="BTC">₿ Биткоин</option>
         </select>
       </div>
-      <div class="fg"><label class="fl">Текущая цена за 1 шт.</label><input class="fi" id="ast-inv-cur" type="number" step="any" oninput="invSummary()"></div>
+      <div class="fg"><label class="fl">Цена последнего закрытия за 1 шт.</label><input class="fi" id="ast-inv-cur" type="number" step="any" oninput="invSummary()"></div>
     </div>
     <div style="display:flex;justify-content:space-between;align-items:center;margin:6px 0">
       <label class="fl" style="margin:0">Сделки</label>
@@ -3212,7 +3212,7 @@ function trBuyEdit(i,v){
   v=r;t.buy=v;
   const pr=+t.price||0,bp=+v||0;
   if(pr>0&&bp>0){
-    t.pct=Math.round((t.type==='sell'?(1-bp/pr):(bp/pr-1))*100*10000)/10000;
+    t.pct=Math.round((t.type==='sell'?(1-bp/pr):(bp/pr-1))*100*100)/100;
     const pe=document.getElementById('tp-'+i);if(pe)pe.value=t.pct;
   }
   _trUpd(i,false);
@@ -3255,7 +3255,7 @@ function renderInvTrades(){
       <div style="display:flex;gap:6px">
         <input class="fi" type="number" step="any" placeholder="Кол-во, шт." value="${t.qty??''}" style="flex:1" oninput="trEdit(${i},'qty',this.value)">
         <input class="fi" type="number" step="any" placeholder="Цена лота" value="${t.price??''}" style="flex:1" oninput="trEdit(${i},'price',this.value)">
-        <input class="fi" id="tp-${i}" type="number" step="any" placeholder="${sell?'Вычет %':'Надбавка %'}" value="${t.pct??''}" style="flex:.7" oninput="trEdit(${i},'pct',this.value)">
+        <input class="fi" id="tp-${i}" type="number" step="any" placeholder="${sell?'Вычет %':'Надбавка %'}" value="${t.pct===''||t.pct==null?'':+(+t.pct).toFixed(2)}" style="flex:.7" oninput="trEdit(${i},'pct',this.value)">
       </div>
       <div style="display:flex;gap:6px;align-items:center">
         <input class="fi" id="tb-${i}" type="number" step="any" placeholder="${sell?'Цена продажи':'Цена покупки'}" value="${t.buy===''||t.buy==null?'':(+t.buy).toFixed(2)}" style="flex:1" oninput="trBuyEdit(${i},this.value)">
@@ -3309,7 +3309,7 @@ function findQuote(ticker){
   const t=(ticker||'').trim().toUpperCase();
   return t?_quotes.items.find(q=>(q.ticker||'').toUpperCase()===t):null;
 }
-function quotePrice(q){return q?(q.last||q.close||null):null;}
+function quotePrice(q){return q?(q.close||q.last||null):null;}
 function fillTickerList(){
   let dl=document.getElementById('uzse-tickers');
   if(!dl){dl=document.createElement('datalist');dl.id='uzse-tickers';document.body.appendChild(dl);}
@@ -3403,6 +3403,18 @@ function openBuyModal(brokerId,type){
   buyTypeChange();
   openM('modal-buy');
 }
+// «+ Сделка» из карточки бумаги: окно покупки с уже выбранной бумагой и брокером
+function openBuyForAsset(id){
+  const a=S.assets.find(x=>x.id===id);if(!a)return;
+  const cur=a.currency||'RUB';
+  const last=[...(a.trades||[])].reverse().find(t=>t.accId&&t.accId.startsWith('asset:'));
+  let br=last&&S.assets.find(x=>'asset:'+x.id===last.accId&&x.assetType==='broker');
+  if(!br)br=S.assets.find(x=>x.assetType==='broker'&&(x.currency||'RUB')===cur);
+  if(!br){openAssetModal(id);return;}
+  openBuyModal(br.id,'buy');
+  buyFillPos(id);
+  buyPosChange();
+}
 function buyFillPos(selId){
   const b=S.assets.find(x=>x.id===_buyBrokerId);
   const cur=b.currency||'RUB';
@@ -3440,7 +3452,7 @@ function buyEffEdit(v){
   v=r;_bt.buy=v;
   const pr=+_bt.price||0,bp=+v||0;
   if(pr>0&&bp>0){
-    _bt.pct=Math.round((_bt.type==='sell'?(1-bp/pr):(bp/pr-1))*100*10000)/10000;
+    _bt.pct=Math.round((_bt.type==='sell'?(1-bp/pr):(bp/pr-1))*100*100)/100;
     document.getElementById('buy-pct').value=_bt.pct;
   }
   buyRefresh();
@@ -3487,7 +3499,7 @@ async function saveBuy(){
     if(need>bal&&!await askYes('На брокерском счёте '+fmt(bal,cur)+', а нужно '+fmt(need,cur)+'. Остаток уйдёт в минус. Продолжить?'))return;
   }
   asset.trades=trades;
-  asset.cur=t.price; // последняя цена лота = текущая цена
+  if(!asset.cur)asset.cur=t.price; // цена закрытия приходит из котировок; для новой бумаги берём цену лота
   syncInvestAsset(asset);
   await save('assets',asset);
   closeM('modal-buy');
@@ -3555,7 +3567,7 @@ function openAssetModal(id){
           if(t.buy==null||t.buy===''){
             const q=+t.qty||0,pr=+t.price||0,f=+t.fee||0;
             t.buy=q?Math.round((t.type==='sell'?pr-f/q:pr+f/q)*10000)/10000:pr;
-            t.pct=pr?Math.round((t.type==='sell'?(1-t.buy/pr):(t.buy/pr-1))*100*10000)/10000:0;
+            t.pct=pr?Math.round((t.type==='sell'?(1-t.buy/pr):(t.buy/pr-1))*100*100)/100:0;
           }
           return t;
         })
@@ -8461,7 +8473,7 @@ function _fillDrawerHeader(){
       balEl.style.color='var(--purple)';
       balSubEl.textContent=(pnl>=0?'+':'')+fmt(pnl,cur)+' ('+pct.toFixed(1)+'%) · вложено '+fmt(a.buyTotal||0,cur);
       actEl.innerHTML=`
-        <button class="btn btn-sm" style="flex:1;background:rgba(16,185,129,.15);color:var(--green)" onclick="closeDetailDrawer();openAssetModal('${id}');addInvTrade()">+ Сделка</button>
+        <button class="btn btn-sm" style="flex:1;background:rgba(16,185,129,.15);color:var(--green)" onclick="closeDetailDrawer();openBuyForAsset('${id}')">+ Сделка</button>
         <button class="btn btn-sm" style="flex:1;background:var(--bg3);color:var(--text2)" onclick="closeDetailDrawer();openAssetModal('${id}')">✏️ Изменить</button>`;
     } else if(a.assetType==='broker'){
       balEl.textContent=fmt(calcBalance('asset:'+a.id),cur);
