@@ -1,0 +1,25 @@
+name: UZSE quotes
+
+on:
+  schedule:
+    # каждые 30 минут в будни, 10:00-17:00 по Ташкенту (UTC+5)
+    - cron: '*/30 5-12 * * 1-5'
+  workflow_dispatch:
+  push:
+    paths:
+      - 'scripts/uzse_quotes.py'
+      - '.github/workflows/quotes.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  quotes:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Fetch UZSE quotes -> Supabase
+        run: python scripts/uzse_quotes.py
