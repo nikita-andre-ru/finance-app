@@ -40,16 +40,17 @@ def strip_tags(h):
 
 def parse(kind, page):
     # режем страницу по ссылкам на бумаги (isu_cd=ISIN)
-    anchors = list(re.finditer(r'<a\b[^>]*href="[^"]*isu_cd=([A-Z0-9]{12})[^"]*"[^>]*>(.*?)</a>', page, re.S))
+    anchors = [m for m in re.finditer(r'<a\b[^>]*href="([^"]*isu_cd=([A-Z0-9]{12})[^"]*)"[^>]*>(.*?)</a>', page, re.S)
+               if f'/isu_infos/{kind}' in m.group(1) or f'isu_infos/{kind}' in m.group(1)]
     items = {}
     for i, m in enumerate(anchors):
-        isin = m.group(1)
-        link_text = strip_tags(m.group(2))
+        isin = m.group(2)
+        link_text = strip_tags(m.group(3))
         end = anchors[i + 1].start() if i + 1 < len(anchors) else len(page)
         chunk = strip_tags(page[m.end():end])
         tm = re.match(r'^(\S+)\s*<\s*(.+?)\s*>?$', link_text) or re.match(r'^(\S+)\s+(.+)$', link_text)
         ticker = (tm.group(1) if tm else link_text).strip()
-        name = (tm.group(2) if tm else '').strip()
+        name = re.sub(r'\s+', ' ', re.sub(r'[()<>]', ' ', tm.group(2) if tm else '')).strip()
         close = re.search(r'Цена закрытия\s*:?\s*([\d\s\xa0.,]+)', chunk)
         dt = re.search(r'Дата последней сделки\s*:?\s*(\d{2})\.(\d{2})\.(\d{4})', chunk)
         last = re.search(r'Цена последн\w*\s+сделки\s*:?\s*([\d\s\xa0.,]+)', chunk)
@@ -82,6 +83,8 @@ def main():
         page = fetch(url)
         items = parse(kind, page)
         print(f'{kind}: {len(page)} bytes, parsed {len(items)} items')
+        hrefs = sorted({re.sub(r'isu_cd=[A-Z0-9]+', 'isu_cd=*', h) for h in re.findall(r'href="([^"]*isu_cd=[^"]*)"', page)})
+        print('  href patterns:', hrefs[:8])
         if not items:
             print('--- TEXT SAMPLE ---')
             print(strip_tags(page)[:1500])
@@ -89,7 +92,8 @@ def main():
             print(page[:1500])
         for it in items[:5]:
             print('  ', it)
-        allitems += items
+        seen = {x['isin'] for x in allitems}
+        allitems += [x for x in items if x['isin'] not in seen]
     if len(allitems) < 5:
         print('Слишком мало данных, в базу не пишу')
         sys.exit(1)
