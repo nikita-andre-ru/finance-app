@@ -657,7 +657,7 @@ body{background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSy
       </div>
       <div style="display:flex;justify-content:space-between;align-items:center">
         <span style="color:var(--text2)">Версия:</span>
-        <span style="color:var(--text2)">1.7.0</span>
+        <span style="color:var(--text2)">1.7.1</span>
       </div>
     </div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">
@@ -966,6 +966,7 @@ body{background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSy
   </div>
   <!-- Invest fields -->
   <div id="ast-invest-fields" style="display:none">
+    <div class="fg"><label class="fl">Тикер</label><input class="fi" id="ast-inv-ticker" placeholder="SQBN" style="text-transform:uppercase"></div>
     <div class="fr">
       <div class="fg"><label class="fl">Валюта</label>
         <select class="fi" id="ast-inv-currency" onchange="renderInvTrades()">
@@ -1008,7 +1009,10 @@ body{background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSy
   <div class="fg"><label class="fl">Бумага</label><select class="fi" id="buy-pos" onchange="buyPosChange()"></select></div>
   <div id="buy-new-fields">
     <div class="fr">
-      <div class="fg"><label class="fl">Название / тикер</label><input class="fi" id="buy-name" placeholder="SQBN, ОФЗ 26238..."></div>
+      <div class="fg"><label class="fl">Название</label><input class="fi" id="buy-name" placeholder="Сквер Банк, ОФЗ 26238"></div>
+      <div class="fg"><label class="fl">Тикер</label><input class="fi" id="buy-ticker" placeholder="SQBN" style="text-transform:uppercase"></div>
+    </div>
+    <div class="fr">
       <div class="fg"><label class="fl">Тип</label>
         <select class="fi" id="buy-kind">
           <option value="invest_stock">📊 Акции</option>
@@ -3281,7 +3285,7 @@ function openBuyModal(brokerId,type){
   _bt={type:type||'buy',date:today(),qty:'',price:'',pct:_lastMarkup(),buy:'',accId:'asset:'+brokerId};
   document.getElementById('buy-type').value=_bt.type;
   document.getElementById('buy-date').value=_bt.date;
-  ['buy-qty','buy-price','buy-eff','buy-name'].forEach(i=>document.getElementById(i).value='');
+  ['buy-qty','buy-price','buy-eff','buy-name','buy-ticker'].forEach(i=>document.getElementById(i).value='');
   document.getElementById('buy-pct').value=_bt.pct;
   document.getElementById('buy-kind').value='invest_stock';
   buyFillPos();
@@ -3294,7 +3298,7 @@ function buyFillPos(selId){
   const sell=_bt.type==='sell';
   const pos=S.assets.filter(a=>a.assetType&&a.assetType.startsWith('invest')&&(a.currency||'RUB')===cur&&(!sell||(a.qty||0)>0));
   const sel=document.getElementById('buy-pos');
-  sel.innerHTML=(sell?'':'<option value="">➕ Новая бумага</option>')+pos.map(a=>`<option value="${a.id}"${a.id===selId?' selected':''}>${a.name} (${a.qty||0} шт)</option>`).join('');
+  sel.innerHTML=(sell?'':'<option value="">➕ Новая бумага</option>')+pos.map(a=>`<option value="${a.id}"${a.id===selId?' selected':''}>${a.ticker?a.ticker+' · ':''}${a.name} (${a.qty||0} шт)</option>`).join('');
   if(sell&&!pos.length)sel.innerHTML='<option value="">Нет бумаг для продажи</option>';
 }
 function buyTypeChange(){
@@ -3352,10 +3356,11 @@ async function saveBuy(){
   const posId=document.getElementById('buy-pos').value;
   let asset=posId?S.assets.find(x=>x.id===posId):null;
   if(!asset){
-    const name=document.getElementById('buy-name').value.trim();
-    if(!name)return alert('Введите название бумаги');
+    const ticker=document.getElementById('buy-ticker').value.trim().toUpperCase();
+    const name=document.getElementById('buy-name').value.trim()||ticker;
+    if(!name)return alert('Введите название или тикер бумаги');
     if(t.type==='sell')return alert('Выберите бумагу для продажи');
-    asset={name,assetType:document.getElementById('buy-kind').value,currency:cur,cur:t.price,trades:[]};
+    asset={name,ticker,assetType:document.getElementById('buy-kind').value,currency:cur,cur:t.price,trades:[]};
   }
   const trades=[...(asset.trades||[])];
   // позиция, созданная до появления сделок, превращается в «начальную» сделку
@@ -3391,6 +3396,7 @@ function openAssetModal(id){
     const br=document.getElementById('ast-dep-bal-ref');if(br)br.value='';
     const accs=document.getElementById('ast-dep-accrued-start');if(accs)accs.value='';
     document.getElementById('ast-inv-cur').value='';
+    document.getElementById('ast-inv-ticker').value='';
     const ic=document.getElementById('ast-inv-currency');if(ic)ic.value='UZS';
     _invTrades=[_newTrade()];
     renderInvTrades();
@@ -3427,6 +3433,7 @@ function openAssetModal(id){
       document.getElementById('ast-invest-fields').style.display='none';
     }else{
       document.getElementById('ast-inv-cur').value=a.cur||'';
+      document.getElementById('ast-inv-ticker').value=a.ticker||'';
       const ic=document.getElementById('ast-inv-currency');if(ic)ic.value=a.currency||'RUB';
       _invTrades=a.trades&&a.trades.length
         ?JSON.parse(JSON.stringify(a.trades)).map(t=>{
@@ -3494,6 +3501,7 @@ async function saveAsset(){
     if(!cleaned.length)return alert('Добавьте хотя бы одну сделку (количество и цена)');
     if(!invTradesValid(cleaned))return alert('Продаж больше, чем куплено — проверьте сделки');
     item.currency=document.getElementById('ast-inv-currency')?.value||'RUB';
+    item.ticker=(document.getElementById('ast-inv-ticker')?.value||'').trim().toUpperCase();
     item.trades=cleaned;
     const posNow=posFromTrades(cleaned);
     item.cur=+document.getElementById('ast-inv-cur').value||posNow.avgLot||cleaned[cleaned.length-1].price;
@@ -3592,7 +3600,7 @@ function renderAssets(){
         ${isManualAst?`<div class="dnd-handle" onclick="event.stopPropagation()">⠿</div>`:''}
         <div class="ii" style="background:#1f1535">${typeI[a.assetType]||'📈'}</div>
         <div class="iinfo">
-          <div class="iname">${a.name} <span class="at-badge">${typeL[a.assetType]||a.assetType}</span></div>
+          <div class="iname">${a.name}${a.ticker?' <span class="b b-blue">'+a.ticker+'</span>':''} <span class="at-badge">${typeL[a.assetType]||a.assetType}</span></div>
           <div class="isub">${a.qty||0} шт · лот ${fmtP(a.buyLot||a.buy||0,cur)} · покупка ${fmtP(a.buy||0,cur)}${a.trades&&a.trades.length>1?' · сделок: '+a.trades.length:''}</div>
         </div>
         <div>
@@ -8323,7 +8331,7 @@ function _fillDrawerHeader(){
     subEl.textContent=typeL[a.assetType]+(a.rate?' · '+a.rate+'% год':'');
     if(a.assetType&&a.assetType.startsWith('invest')){
       const pnl=(a.curTotal||0)-(a.buyTotal||0),pct=a.buyTotal?pnl/a.buyTotal*100:0;
-      subEl.textContent=typeL[a.assetType]+' · '+(a.qty||0)+' шт · лот '+fmtP(a.buyLot||a.buy||0,cur)+' · покупка '+fmtP(a.buy||0,cur);
+      subEl.textContent=(a.ticker?a.ticker+' · ':'')+typeL[a.assetType]+' · '+(a.qty||0)+' шт · лот '+fmtP(a.buyLot||a.buy||0,cur)+' · покупка '+fmtP(a.buy||0,cur);
       balEl.textContent=fmt(a.curTotal||0,cur);
       balEl.style.color='var(--purple)';
       balSubEl.textContent=(pnl>=0?'+':'')+fmt(pnl,cur)+' ('+pct.toFixed(1)+'%) · вложено '+fmt(a.buyTotal||0,cur);
@@ -8435,7 +8443,7 @@ function renderDetailTxs(){
     return{d:t.date||'',h:`<div class="txrow">
       <div style="font-size:17px">${sell?'💰':'🛒'}</div>
       <div style="flex:1;min-width:0">
-        <div style="font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${sell?'Продажа':'Покупка'}${withName?' · '+a.name:''}: ${t.qty} × ${fmtP(t.price,cur)}</div>
+        <div style="font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${sell?'Продажа':'Покупка'}${withName?' · '+(a.ticker||a.name):''}: ${t.qty} × ${fmtP(t.price,cur)}</div>
         <div class="txcat">${t.legacy?'Начальная позиция':fmtD(t.date)}${t.fee?' · '+(sell?'вычет ':'надбавка ')+(t.pct!=null?t.pct+'%':fmtP(t.fee,cur))+' → '+fmtP(t.buy||t.price,cur):''}</div>
       </div>
       <div style="text-align:right;flex-shrink:0"><div style="font-weight:600;color:${sell?'var(--green)':'var(--text)'}">${sell?'+':'−'}${fmt(sum,cur)}</div></div>
