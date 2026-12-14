@@ -661,7 +661,7 @@ body{background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSy
       </div>
       <div style="display:flex;justify-content:space-between;align-items:center">
         <span style="color:var(--text2)">Версия:</span>
-        <span style="color:var(--text2)">1.9.3</span>
+        <span style="color:var(--text2)">1.9.4</span>
       </div>
     </div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">
@@ -4095,6 +4095,13 @@ document.getElementById('tx-currency').addEventListener('change',function(){
 });
 document.getElementById('tx-acc').addEventListener('change',checkTxBalance);
 document.getElementById('tx-amt').addEventListener('input',checkTxBalance);
+// баланс счёта без учёта редактируемой операции (старая версия будет заменена новой)
+function calcBalanceExcl(accId,txId){
+  if(!txId)return calcBalance(accId);
+  const all=S.transactions;
+  S.transactions=all.filter(x=>x.id!==txId);
+  try{return calcBalance(accId);}finally{S.transactions=all;}
+}
 function checkTxBalance(){
   const dir=document.getElementById('tx-direction').value;
   if(dir!=='expense')return;
@@ -4102,8 +4109,9 @@ function checkTxBalance(){
   const amt=+document.getElementById('tx-amt').value;
   const warn=document.getElementById('tx-acc-warn');
   let bal=null,name='',cur='RUB';
-  if(accId.startsWith('asset:')){const a=S.assets.find(x=>x.id===accId.slice(6));if(a){bal=calcBalance(accId);name=a.name;cur=a.currency||'RUB';}}
-  else{const a=S.accounts.find(x=>x.id===accId);if(a){bal=calcBalance(accId);name=a.name;cur=a.currency||'RUB';}}
+  const _eid=document.getElementById('tx-edit-id').value;
+  if(accId.startsWith('asset:')){const a=S.assets.find(x=>x.id===accId.slice(6));if(a){bal=calcBalanceExcl(accId,_eid);name=a.name;cur=a.currency||'RUB';}}
+  else{const a=S.accounts.find(x=>x.id===accId);if(a){bal=calcBalanceExcl(accId,_eid);name=a.name;cur=a.currency||'RUB';}}
   if(bal!==null&&amt>0&&bal<amt){
     warn.textContent=`⚠️ На счёте «${name}» только ${fmt(bal,cur)}, не хватает ${fmt(amt-bal,cur)}`;
     warn.style.display='';
@@ -4127,12 +4135,7 @@ async function saveTx(){
     // So we calculate balance as if the old tx didn't exist, then subtract new amount.
     const accObj=accId.startsWith('asset:')?S.assets.find(x=>x.id===accId.slice(6)):S.accounts.find(x=>x.id===accId);
     const accCur=accObj?.currency||currency;
-    const oldTx=editId?S.transactions.find(x=>x.id===editId):null;
-    let curBal=calcBalance(accId);
-    // If editing and old tx was expense on same account, add it back to get "pre-tx" balance
-    if(oldTx&&oldTx.type==='expense'&&oldTx.accountId===accId){
-      curBal+=oldTx.amount||0;
-    }
+    const curBal=calcBalanceExcl(accId,editId); // при редактировании старая версия операции не учитывается
     if(curBal-amt<0){if(!await askYes(`На счёте ${fmt(curBal,accCur)}, расход ${fmt(amt,currency)} уведёт баланс в минус. Продолжить?`))return;}
   }
   const item={name,amount:amt,date,cat,type:dir,accountId:accId,currency};
@@ -4255,7 +4258,7 @@ async function saveTransfer(){
     const to=toIsAsset?(S.assets||[]).find(x=>x.id===toRealId):S.accounts.find(x=>x.id===toRealId);
     if(!from){warn.textContent='⚠️ Счёт-источник не найден';warn.style.display='';return;}
     if(!to){warn.textContent='⚠️ Счёт-получатель не найден';warn.style.display='';return;}
-    const fromBal=calcBalance(fromId);
+    const fromBal=calcBalanceExcl(fromId,editId);
     if(fromBal<amt){if(!await askYes(`Баланс «${from.name}» ${fmt(fromBal,currency)} < ${fmt(amt,currency)}. Продолжить?`))return;}
     // Определяем валюты счетов для обмена
     const fromCur2=from?.currency||'RUB';
