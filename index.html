@@ -661,7 +661,7 @@ body{background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSy
       </div>
       <div style="display:flex;justify-content:space-between;align-items:center">
         <span style="color:var(--text2)">Версия:</span>
-        <span style="color:var(--text2)">1.9.10</span>
+        <span style="color:var(--text2)">1.10.1</span>
       </div>
     </div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">
@@ -3641,6 +3641,7 @@ async function saveAsset(){
   renderAssets();renderDashboard();
   if(typeof renderAccounts==='function')renderAccounts();
 }
+let _portSum=0; // сумма портфеля (RUB) для расчёта долей в карточках
 function renderAssets(){
   const el=document.getElementById('assets-list');
   if(!el)return;
@@ -3730,7 +3731,7 @@ function renderAssets(){
         <div class="ii" style="background:#1f1535">${typeI[a.assetType]||'📈'}</div>
         <div class="iinfo">
           <div class="iname">${a.name}${a.ticker?' <span class="b b-blue">'+a.ticker+'</span>':''} <span class="at-badge">${typeL[a.assetType]||a.assetType}</span></div>
-          <div class="isub">${a.qty||0} шт · ср. покупка ${fmtP(a.buy||0,cur)} · сейчас ${fmtP(a.cur||0,cur)}${a.trades&&a.trades.length>1?' · сделок: '+a.trades.length:''}</div>
+          <div class="isub">${a.qty||0} шт · ср. покупка ${fmtP(a.buy||0,cur)} · сейчас ${fmtP(a.cur||0,cur)}${a.trades&&a.trades.length>1?' · сделок: '+a.trades.length:''}${_portSum>0?' · <b>'+(toRUB(a.curTotal||0,cur)/_portSum*100).toFixed(1)+'%</b> портфеля':''}</div>
         </div>
         <div>
           <div class="iamt c-purple">${fmt(a.curTotal||0,cur)}</div>
@@ -3751,8 +3752,21 @@ function renderAssets(){
   const costR=pos.reduce((x,a)=>x+toRUB(a.buyTotal||0,a.currency||'RUB'),0);
   const nowR=pos.reduce((x,a)=>x+toRUB(a.curTotal||0,a.currency||'RUB'),0);
   const secSub=pos.length&&costR?`вложено ${fmt(costR,'RUB')} · сейчас ${fmt(nowR,'RUB')} · <span style="color:${nowR>=costR?'var(--green)':'var(--red)'}">${nowR>=costR?'+':''}${fmt(nowR-costR,'RUB')} (${((nowR-costR)/costR*100).toFixed(1)}%)</span>`:'';
+  // структура портфеля (в рублёвом эквиваленте): деньги у брокера / акции / облигации / прочее
+  const _bk=a=>a.assetType==='broker';
+  const cashR=secL.filter(_bk).reduce((x,a)=>x+toRUB(calcBalance('asset:'+a.id),a.currency||'RUB'),0);
+  const _sumT=t=>pos.filter(a=>t.includes(a.assetType)).reduce((x,a)=>x+toRUB(a.curTotal||0,a.currency||'RUB'),0);
+  const stR=_sumT(['invest_stock']),bdR=_sumT(['invest_bond']),otR=_sumT(['invest_etf','invest_crypto','invest_other']);
+  const parts=[{n:'💵 Деньги у брокера',v:Math.max(0,cashR),c:'#64748b'},{n:'📈 Акции',v:stR,c:'#8b5cf6'},{n:'🏛 Облигации',v:bdR,c:'#22c55e'},{n:'🧩 Прочее',v:otR,c:'#f59e0b'}].filter(x=>x.v>0.5);
+  const portSum=parts.reduce((x,y)=>x+y.v,0);
+  const allocHtml=portSum>0&&secL.length?`<div class="cbox" style="padding:10px 12px;margin:0 0 8px">
+      <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--text3);margin-bottom:6px"><span>Структура портфеля</span><span>${fmt(portSum,'RUB')}</span></div>
+      <div style="display:flex;height:12px;border-radius:6px;overflow:hidden;background:var(--bg3)">${parts.map(x=>`<div title="${x.n}" style="width:${x.v/portSum*100}%;background:${x.c}"></div>`).join('')}</div>
+      <div style="display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:8px;font-size:12px">${parts.map(x=>`<span style="display:inline-flex;align-items:center;gap:5px"><i style="width:9px;height:9px;border-radius:50%;background:${x.c};display:inline-block"></i>${x.n} <b>${(x.v/portSum*100).toFixed(1)}%</b> <span style="color:var(--text3)">${fmt(x.v,'RUB')}</span></span>`).join('')}</div>
+    </div>`:'';
+  _portSum=portSum;
   el.innerHTML=(savL.length?_hdr('💰 Накопительные',savL.length+' шт.')+savL.map(_card).join(''):'')+
-    (secL.length?_hdr('📈 Брокер и ценные бумаги',secSub)+secL.map(_card).join(''):'');
+    (secL.length?_hdr('📈 Брокер и ценные бумаги',secSub)+allocHtml+secL.map(_card).join(''):'');
   if(isManualAst)_initDnd(el,'assets');
   // Remove legacy fix button if present
   const _fixAstDiv=document.getElementById('ast-fix-btn');
