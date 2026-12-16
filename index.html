@@ -661,7 +661,7 @@ body{background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSy
       </div>
       <div style="display:flex;justify-content:space-between;align-items:center">
         <span style="color:var(--text2)">Версия:</span>
-        <span style="color:var(--text2)">1.9.8</span>
+        <span style="color:var(--text2)">1.9.9</span>
       </div>
     </div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">
@@ -6811,23 +6811,29 @@ function renderForecast(){
       });
       if(tx){usedTx.add(tx.id);matched.add(ev);}
     });
-    // 2) взаимозачёт по категории за месяц: остаток плана = план − фактические расходы категории
-    const factByCat={};
-    (S.transactions||[]).forEach(tx=>{
-      if(tx.type!=='expense'||usedTx.has(tx.id)||!tx.cat||!tx.date||tx.date.slice(0,7)!==mKey||tx.date>realTodayStr)return;
-      factByCat[tx.cat]=(factByCat[tx.cat]||0)+toRUB(tx.amount||0,tx.currency||'RUB');
-    });
+    // 2) взаимозачёт: факт засчитывается в план, только если в названиях есть общее слово (категория не важна)
+    const _stop=new Set(['евро','руб','сум','долларов','доллар','оплата','платёж','платеж','расход','доход','за','на','для']);
+    const _stems=str=>((str||'').toLowerCase().match(/[a-zа-яё0-9]{3,}/g)||[]).filter(w=>!/^\d+$/.test(w)&&!_stop.has(w)).map(w=>w.slice(0,5));
+    const monthTx=(S.transactions||[]).filter(tx=>tx.type==='expense'&&!usedTx.has(tx.id)&&tx.date&&tx.date.slice(0,7)===mKey&&tx.date<=realTodayStr);
     evs.forEach(ev=>{
       if(matched.has(ev))return;
       let e2={...ev,_src:'plan'};
-      if(ev.type==='expense'&&ev.cat&&factByCat[ev.cat]>0){
-        const evRUB=toRUB(ev.amount||0,ev.currency||'RUB');
-        const take=Math.min(evRUB,factByCat[ev.cat]);
-        factByCat[ev.cat]-=take;
-        if(take>0&&evRUB>0){
-          e2.amount=(ev.amount||0)*(evRUB-take)/evRUB;
-          e2._netted=Math.round(take);
-          e2._origAmt=ev.amount;
+      if(ev.type==='expense'){
+        const st=_stems(ev.name);
+        if(st.length){
+          let fact=0;
+          monthTx.forEach(tx=>{
+            if(usedTx.has(tx.id))return;
+            const ts=_stems((tx.name||'')+' '+(tx.description||''));
+            if(st.some(w=>ts.includes(w))){usedTx.add(tx.id);fact+=toRUB(tx.amount||0,tx.currency||'RUB');}
+          });
+          const evRUB=toRUB(ev.amount||0,ev.currency||'RUB');
+          const take=Math.min(evRUB,fact);
+          if(take>0&&evRUB>0){
+            e2.amount=(ev.amount||0)*(evRUB-take)/evRUB;
+            e2._netted=Math.round(take);
+            e2._origAmt=ev.amount;
+          }
         }
       }
       if(ev.date>=lowStr&&ev.date<=targetStr&&(e2.amount||0)>0.5)events.push(e2);
@@ -6918,7 +6924,7 @@ function renderForecast(){
               <span style="font-size:14px">${icon}</span>
               <div>
                 <div style="font-size:13px">${e.name||'—'}</div>
-                <div style="font-size:11px;color:var(--text3)">${e._src==='credit'?'Кредит':'Плановая'}${e._netted?' · план '+fmt(e._origAmt,e.currency||'RUB')+', уже оплачено в категории ≈'+fmt(e._netted,'RUB'):''}</div>
+                <div style="font-size:11px;color:var(--text3)">${e._src==='credit'?'Кредит':'Плановая'}${e._netted?' · план '+fmt(e._origAmt,e.currency||'RUB')+', уже оплачено (по названию) ≈'+fmt(e._netted,'RUB'):''}</div>
               </div>
             </div>
             <span style="font-size:13px;font-weight:600;color:${isInc?'var(--green)':'var(--red)'}">${isInc?'+':'−'}${fmt(Math.round(amtRUB),'RUB')}</span>
