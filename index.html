@@ -661,7 +661,7 @@ body{background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSy
       </div>
       <div style="display:flex;justify-content:space-between;align-items:center">
         <span style="color:var(--text2)">Версия:</span>
-        <span style="color:var(--text2)">1.9.9</span>
+        <span style="color:var(--text2)">1.9.10</span>
       </div>
     </div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">
@@ -5600,23 +5600,9 @@ function renderAnalyticsPeriod(){
   const pmEnd=new Date(toD);
   while(pm<=pmEnd){
     const evs=getPlannedEventsForMonth(pm.getFullYear(),pm.getMonth()).filter(ev=>!ev.auto);
-    evs.filter(ev=>ev.type==='expense').forEach(ev=>{
+    plannedMonthNetted(pm.getFullYear(),pm.getMonth(),_ymd(todayD)).filter(ev=>ev.type==='expense').forEach(ev=>{
       const evD=new Date(ev.date);evD.setHours(12);
-      if(evD>=futureFrom&&evD>=fromD&&evD<=toD){
-        // Проверяем, не оплачено ли уже (по имени в описании транзакции)
-        const evName=(ev.name||ev.description||'').toLowerCase().trim();
-        const alreadyPaid=(S.transactions||[]).some(tx=>{
-          if(tx.date!==ev.date)return false;
-          if(tx.type!=='expense')return false;
-          if(evName.length>2&&(tx.description||'').toLowerCase().includes(evName))return true;
-          const sameCat=ev.cat&&tx.cat&&ev.cat===tx.cat;
-          const sameCur=(ev.currency||'RUB')===(tx.currency||'RUB');
-          const sameAmt=(ev.amount||0)===(tx.amount||0);
-          if(sameCat&&sameCur&&sameAmt)return true;
-          return false;
-        });
-        if(!alreadyPaid) planEvs.push({name:ev.name||ev.description||'Плановый расход',amount:ev.amount||0,currency:ev.currency||'RUB',date:ev.date,type:'plan'});
-      }
+      if(evD>=futureFrom&&evD>=fromD&&evD<=toD) planEvs.push({name:ev.name||ev.description||'Плановый расход',amount:ev.amount||0,currency:ev.currency||'RUB',date:ev.date,type:'plan'});
     });
     evs.filter(ev=>ev.type==='income').forEach(ev=>{
       const evD=new Date(ev.date);evD.setHours(12);
@@ -6726,6 +6712,59 @@ function getEffectiveKW(){
 let _settingsSelCat=null; // currently selected category in settings
 
 // ===== RECONCILE (СВЕРКА) =====
+// Плановые операции месяца с учётом уже проведённых платежей:
+//  1) план, найденный в названии операции (±3 дня) или совпавший по категории+сумме, считается оплаченным;
+//  2) факт с общим словом в названии вычитается из суммы плана (если факт больше — остаётся факт, план = 0).
+// Возвращает ВСЕ ещё не закрытые плановые события месяца (фильтрация по датам — на стороне вызывающего).
+function plannedMonthNetted(year,month,realTodayStr){
+  const evs=getPlannedEventsForMonth(year,month).filter(ev=>!ev.auto).sort((a,b)=>a.date.localeCompare(b.date));
+  const mKey=year+'-'+String(month+1).padStart(2,'0');
+  const out=[];
+    const usedTx=new Set();
+    // 1) точное сопоставление: название плана есть в названии операции (±3 дня) или совпали категория+сумма+валюта
+    const matched=new Set();
+    evs.forEach(ev=>{
+      const _evT=new Date(ev.date+'T00:00:00').getTime();
+      const evName=(ev.name||'').toLowerCase().trim();
+      const tx=(S.transactions||[]).find(tx=>{
+        if(usedTx.has(tx.id)||!tx.date)return false;
+        if(Math.abs(new Date(tx.date+'T00:00:00').getTime()-_evT)>3*86400000)return false;
+        if(ev.type!==tx.type)return false;
+        const txDesc=((tx.name||'')+' '+(tx.description||'')).toLowerCase();
+        if(evName.length>2&&txDesc.includes(evName))return true;
+        return !!(ev.cat&&tx.cat&&ev.cat===tx.cat&&(ev.currency||'RUB')===(tx.currency||'RUB')&&(ev.amount||0)===(tx.amount||0));
+      });
+      if(tx){usedTx.add(tx.id);matched.add(ev);}
+    });
+    // 2) взаимозачёт: факт засчитывается в план, только если в названиях есть общее слово (категория не важна)
+    const _stop=new Set(['евро','руб','сум','долларов','доллар','оплата','платёж','платеж','расход','доход','за','на','для']);
+    const _stems=str=>((str||'').toLowerCase().match(/[a-zа-яё0-9]{3,}/g)||[]).filter(w=>!/^\d+$/.test(w)&&!_stop.has(w)).map(w=>w.slice(0,5));
+    const monthTx=(S.transactions||[]).filter(tx=>tx.type==='expense'&&!usedTx.has(tx.id)&&tx.date&&tx.date.slice(0,7)===mKey&&tx.date<=realTodayStr);
+    evs.forEach(ev=>{
+      if(matched.has(ev))return;
+      let e2={...ev,_src:'plan'};
+      if(ev.type==='expense'){
+        const st=_stems(ev.name);
+        if(st.length){
+          let fact=0;
+          monthTx.forEach(tx=>{
+            if(usedTx.has(tx.id))return;
+            const ts=_stems((tx.name||'')+' '+(tx.description||''));
+            if(st.some(w=>ts.includes(w))){usedTx.add(tx.id);fact+=toRUB(tx.amount||0,tx.currency||'RUB');}
+          });
+          const evRUB=toRUB(ev.amount||0,ev.currency||'RUB');
+          const take=Math.min(evRUB,fact);
+          if(take>0&&evRUB>0){
+            e2.amount=(ev.amount||0)*(evRUB-take)/evRUB;
+            e2._netted=Math.round(take);
+            e2._origAmt=ev.amount;
+          }
+        }
+      }
+      if((e2.amount||0)>0.5)out.push(e2);
+    });
+  return out;
+}
 function renderForecast(){
   // Установить даты по умолчанию
   const fcDateEl=document.getElementById('fc-date');
@@ -6793,51 +6832,7 @@ function renderForecast(){
   let scanY=today.getFullYear(), scanM=today.getMonth();
   const tY=targetDate.getFullYear(), tM=targetDate.getMonth();
   while(scanY<tY||(scanY===tY&&scanM<=tM)){
-    const evs=getPlannedEventsForMonth(scanY,scanM).filter(ev=>!ev.auto).sort((a,b)=>a.date.localeCompare(b.date));
-    const mKey=scanY+'-'+String(scanM+1).padStart(2,'0');
-    const usedTx=new Set();
-    // 1) точное сопоставление: название плана есть в названии операции (±3 дня) или совпали категория+сумма+валюта
-    const matched=new Set();
-    evs.forEach(ev=>{
-      const _evT=new Date(ev.date+'T00:00:00').getTime();
-      const evName=(ev.name||'').toLowerCase().trim();
-      const tx=(S.transactions||[]).find(tx=>{
-        if(usedTx.has(tx.id)||!tx.date)return false;
-        if(Math.abs(new Date(tx.date+'T00:00:00').getTime()-_evT)>3*86400000)return false;
-        if(ev.type!==tx.type)return false;
-        const txDesc=((tx.name||'')+' '+(tx.description||'')).toLowerCase();
-        if(evName.length>2&&txDesc.includes(evName))return true;
-        return !!(ev.cat&&tx.cat&&ev.cat===tx.cat&&(ev.currency||'RUB')===(tx.currency||'RUB')&&(ev.amount||0)===(tx.amount||0));
-      });
-      if(tx){usedTx.add(tx.id);matched.add(ev);}
-    });
-    // 2) взаимозачёт: факт засчитывается в план, только если в названиях есть общее слово (категория не важна)
-    const _stop=new Set(['евро','руб','сум','долларов','доллар','оплата','платёж','платеж','расход','доход','за','на','для']);
-    const _stems=str=>((str||'').toLowerCase().match(/[a-zа-яё0-9]{3,}/g)||[]).filter(w=>!/^\d+$/.test(w)&&!_stop.has(w)).map(w=>w.slice(0,5));
-    const monthTx=(S.transactions||[]).filter(tx=>tx.type==='expense'&&!usedTx.has(tx.id)&&tx.date&&tx.date.slice(0,7)===mKey&&tx.date<=realTodayStr);
-    evs.forEach(ev=>{
-      if(matched.has(ev))return;
-      let e2={...ev,_src:'plan'};
-      if(ev.type==='expense'){
-        const st=_stems(ev.name);
-        if(st.length){
-          let fact=0;
-          monthTx.forEach(tx=>{
-            if(usedTx.has(tx.id))return;
-            const ts=_stems((tx.name||'')+' '+(tx.description||''));
-            if(st.some(w=>ts.includes(w))){usedTx.add(tx.id);fact+=toRUB(tx.amount||0,tx.currency||'RUB');}
-          });
-          const evRUB=toRUB(ev.amount||0,ev.currency||'RUB');
-          const take=Math.min(evRUB,fact);
-          if(take>0&&evRUB>0){
-            e2.amount=(ev.amount||0)*(evRUB-take)/evRUB;
-            e2._netted=Math.round(take);
-            e2._origAmt=ev.amount;
-          }
-        }
-      }
-      if(ev.date>=lowStr&&ev.date<=targetStr&&(e2.amount||0)>0.5)events.push(e2);
-    });
+    plannedMonthNetted(scanY,scanM,realTodayStr).forEach(e=>{if(e.date>=lowStr&&e.date<=targetStr)events.push(e);});
     scanM++;if(scanM>11){scanM=0;scanY++;}
   }
   // 2. Автоплатежи по кредитам (recurring debts)
