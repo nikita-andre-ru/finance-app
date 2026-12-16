@@ -661,7 +661,7 @@ body{background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSy
       </div>
       <div style="display:flex;justify-content:space-between;align-items:center">
         <span style="color:var(--text2)">Версия:</span>
-        <span style="color:var(--text2)">1.9.6</span>
+        <span style="color:var(--text2)">1.9.7</span>
       </div>
     </div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">
@@ -1851,6 +1851,8 @@ function getPlanForMonth(year, month){
 
 // ===== HELPERS =====
 function fmtD(d){if(!d)return'—';return new Date(d).toLocaleDateString('ru-RU',{day:'numeric',month:'short'});}
+// локальная дата YYYY-MM-DD (toISOString сдвигает дату на сутки назад в часовых поясах UTC+)
+function _ymd(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
 function today(){const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
 function getPrimary(){return S.accounts.find(a=>a.primary)||S.accounts[0]||null;}
 function accName(id){
@@ -1945,8 +1947,8 @@ function goPage(name,btn,dir){
       // 30-е пред. месяца (если не существует — берём последний день)
       const fromD=new Date(now.getFullYear(),now.getMonth(),0); // последний день пред. месяца
       const toD=new Date(now.getFullYear(),now.getMonth(),14);
-      apFrom.value=fromD.toISOString().slice(0,10);
-      if(apTo)apTo.value=toD.toISOString().slice(0,10);
+      apFrom.value=_ymd(fromD);
+      if(apTo)apTo.value=_ymd(toD);
     }
     renderAnalyticsPeriod();
     renderAnalytics();
@@ -2404,7 +2406,7 @@ async function saveAccount(){
       item.interestEnabled=true;
       item.interestRate=intRate;
       item.minBalanceRef=+document.getElementById('acc-int-min-bal').value||0;
-      if(!existing){item.accruedInterest=0;item.lastAccrualDate=new Date().toISOString().slice(0,10);}
+      if(!existing){item.accruedInterest=0;item.lastAccrualDate=_ymd(new Date());}
     }
   } else {
     item.interestEnabled=false;
@@ -2429,7 +2431,7 @@ async function delAcc(id){if(!await ask('Удалить счёт?'))return;await
 // Calculate daily accrued interest for a savings account (run-time, not stored until collected)
 function calcDailyAccrual(a){
   if(!a.interestEnabled||!a.interestRate)return 0;
-  const today=new Date().toISOString().slice(0,10);
+  const today=_ymd(new Date());
   const last=a.lastAccrualDate||today;
   const days=Math.max(0,Math.floor((new Date(today)-new Date(last))/(1000*60*60*24)));
   if(days<=0)return 0;
@@ -2447,12 +2449,12 @@ async function collectInterest(id){
   if(!await ask(`Добавить ${fmt(rounded,a.currency||'RUB')} начисленных процентов на счёт?`))return;
   // balance computed from transactions — just reset accrued
   a.accruedInterest=0;
-  a.lastAccrualDate=new Date().toISOString().slice(0,10);
+  a.lastAccrualDate=_ymd(new Date());
   await save('accounts',a);
   // Add income transaction
   const tx={id:'tx_'+Date.now(),type:'income',amount:rounded,currency:a.currency||'RUB',
     category:'savings','account':id,note:`Проценты на остаток: ${a.name}`,
-    date:new Date().toISOString().slice(0,10)};
+    date:_ymd(new Date())};
   S.transactions.push(tx);
   await save('transactions',tx);
   renderAccounts();renderDashboard();
@@ -5586,7 +5588,7 @@ function renderAnalyticsPeriod(){
       if(payD>=futureFrom&&payD>=fromD&&payD<=toD){
         // Проверить не оплачен ли уже в этом месяце
         const alreadyPaid=c.lastPayDate&&(()=>{const lp=new Date(c.lastPayDate);return lp.getFullYear()===payD.getFullYear()&&lp.getMonth()===payD.getMonth();})();
-        if(!alreadyPaid) upcoming.push({name:c.name,amount:c.payment,currency:c.currency||'RUB',date:payD.toISOString().slice(0,10),type:'credit'});
+        if(!alreadyPaid) upcoming.push({name:c.name,amount:c.payment,currency:c.currency||'RUB',date:_ymd(payD),type:'credit'});
       }
       m.setMonth(m.getMonth()+1);
     }
@@ -5627,7 +5629,7 @@ function renderAnalyticsPeriod(){
       // Use mid-month as the representative date
       const incDate=new Date(pm.getFullYear(),pm.getMonth(),15);
       if(incDate>=futureFrom&&incDate>=fromD&&incDate<=toD){
-        planIncs.push({name:'Плановый доход ('+(pm.getMonth()+1)+'.'+pm.getFullYear()+')',amount:Math.round(baseIncRUB),currency:'RUB',date:incDate.toISOString().slice(0,10),type:'planinc'});
+        planIncs.push({name:'Плановый доход ('+(pm.getMonth()+1)+'.'+pm.getFullYear()+')',amount:Math.round(baseIncRUB),currency:'RUB',date:_ymd(incDate),type:'planinc'});
       }
     }
     pm=new Date(pm.getFullYear(),pm.getMonth()+1,1);
@@ -6381,7 +6383,7 @@ function getPlannedEventsForMonth(year, month){
 }
 function openPlannedTx(id){
   const ev=id?(S.plan.events||[]).find(x=>x.id===id):null;
-  const todayStr=new Date().toISOString().slice(0,10);
+  const todayStr=_ymd(new Date());
   const isRecurring=ev?.repeat==='monthly';
   const html=`
     <div class="modal-backdrop" id="planned-modal-bg" onclick="closePlannedModal()">
@@ -6730,7 +6732,7 @@ function renderForecast(){
   const fcDateFromEl=document.getElementById('fc-date-from');
   if(!fcDateEl||!fcDateFromEl)return;
   const realToday=new Date(); realToday.setHours(0,0,0,0);
-  const realTodayStr=realToday.toISOString().slice(0,10);
+  const realTodayStr=_ymd(realToday);
   if(!fcDateFromEl.value) fcDateFromEl.value=realTodayStr;
   if(!fcDateEl.value){
     const now=new Date();
@@ -6923,7 +6925,7 @@ function renderForecast(){
     const days=[];
     let d=new Date(today);
     while(d<=targetDate){
-      days.push(d.toISOString().slice(0,10));
+      days.push(_ymd(d));
       d=new Date(d); d.setDate(d.getDate()+1);
     }
     if(days.length<2){flowEl.innerHTML='<div style="color:var(--text3);font-size:13px">Выберите дату дальше чем завтра</div>';return;}
