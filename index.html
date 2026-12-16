@@ -661,7 +661,7 @@ body{background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSy
       </div>
       <div style="display:flex;justify-content:space-between;align-items:center">
         <span style="color:var(--text2)">Версия:</span>
-        <span style="color:var(--text2)">1.11.1</span>
+        <span style="color:var(--text2)">1.11.2</span>
       </div>
     </div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">
@@ -3788,7 +3788,7 @@ function renderAssets(){
         <div class="ii" style="background:#1f1535">${typeI[a.assetType]||'📈'}</div>
         <div class="iinfo">
           <div class="iname">${a.name}${a.ticker?' <span class="b b-blue">'+a.ticker+'</span>':''} <span class="at-badge">${typeL[a.assetType]||a.assetType}</span></div>
-          <div class="isub">${a.qty||0} шт · ср. покупка ${fmtP(a.buy||0,cur)} · сейчас ${fmtP(a.cur||0,cur)}${a.trades&&a.trades.length>1?' · сделок: '+a.trades.length:''}</div>
+          <div class="isub">${a.qty||0} шт · ср. цена ${fmtP(a.buyLot||a.buy||0,cur)} · сейчас ${fmtP(a.cur||0,cur)}${a.trades&&a.trades.length>1?' · сделок: '+a.trades.length:''}</div>
         </div>
         ${_portSum>0?`<span style="flex-shrink:0;box-sizing:border-box;width:56px;text-align:center;background:transparent;color:#c4b5fd;border:1px solid rgba(139,92,246,.45);border-radius:6px;padding:2px 0;font-size:12px;font-weight:400;margin-right:8px">${(toRUB(a.curTotal||0,cur)/_portSum*100).toFixed(1)}%</span>`:''}
         <div style="min-width:124px;text-align:right">
