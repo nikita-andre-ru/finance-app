@@ -661,7 +661,7 @@ body{background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSy
       </div>
       <div style="display:flex;justify-content:space-between;align-items:center">
         <span style="color:var(--text2)">Версия:</span>
-        <span style="color:var(--text2)">1.10.3</span>
+        <span style="color:var(--text2)">1.10.4</span>
       </div>
     </div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">
@@ -3680,8 +3680,8 @@ function renderAssets(){
         <div class="iinfo">
           <div class="iname">${a.name} <span class="at-badge">Брокерский счёт</span> <span class="b b-${cur==='UZS'?'yellow':'blue'}">${cur}</span></div>
           <div class="isub">Свободные деньги${nPos?' · бумаг: '+nPos:''} · не входит в «Доступно»</div>
-          ${_portSum>0?`<div style="margin-top:4px"><span style="display:inline-block;background:rgba(139,92,246,.18);color:#c4b5fd;border:1px solid rgba(139,92,246,.45);border-radius:6px;padding:2px 8px;font-size:12px;font-weight:700">💵 ${(Math.max(0,toRUB(bal,cur))/_portSum*100).toFixed(1)}% портфеля — деньги у брокера</span></div>`:''}
         </div>
+        ${_portSum>0?`<span style="flex-shrink:0;background:rgba(139,92,246,.18);color:#c4b5fd;border:1px solid rgba(139,92,246,.45);border-radius:6px;padding:2px 7px;font-size:12px;font-weight:700;margin-right:8px">${(Math.max(0,toRUB(bal,cur))/_portSum*100).toFixed(1)}%</span>`:''}
         <div class="iamt c-purple">${fmt(bal,cur)}</div>
         <div class="ibtns" onclick="event.stopPropagation()">
           <button class="ibtn" onclick="openAssetModal('${a.id}')" title="Редактировать">✏️</button>
@@ -3733,8 +3733,8 @@ function renderAssets(){
         <div class="iinfo">
           <div class="iname">${a.name}${a.ticker?' <span class="b b-blue">'+a.ticker+'</span>':''} <span class="at-badge">${typeL[a.assetType]||a.assetType}</span></div>
           <div class="isub">${a.qty||0} шт · ср. покупка ${fmtP(a.buy||0,cur)} · сейчас ${fmtP(a.cur||0,cur)}${a.trades&&a.trades.length>1?' · сделок: '+a.trades.length:''}</div>
-          ${_portSum>0?`<div style="margin-top:4px"><span style="display:inline-block;background:rgba(139,92,246,.18);color:#c4b5fd;border:1px solid rgba(139,92,246,.45);border-radius:6px;padding:2px 8px;font-size:12px;font-weight:700">📊 ${(toRUB(a.curTotal||0,cur)/_portSum*100).toFixed(1)}% портфеля</span></div>`:''}
         </div>
+        ${_portSum>0?`<span style="flex-shrink:0;background:rgba(139,92,246,.18);color:#c4b5fd;border:1px solid rgba(139,92,246,.45);border-radius:6px;padding:2px 7px;font-size:12px;font-weight:700;margin-right:8px">${(toRUB(a.curTotal||0,cur)/_portSum*100).toFixed(1)}%</span>`:''}
         <div>
           <div class="iamt c-purple">${fmt(a.curTotal||0,cur)}</div>
           <div style="font-size:11px;text-align:right;color:${pnl>=0?'var(--green)':'var(--red)'}">${pnl>=0?'+':''}${fmt(pnl,cur)} · ${pnl>=0?'+':''}${pp}%</div>
