@@ -661,7 +661,7 @@ body{background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSy
       </div>
       <div style="display:flex;justify-content:space-between;align-items:center">
         <span style="color:var(--text2)">Версия:</span>
-        <span style="color:var(--text2)">1.9.7</span>
+        <span style="color:var(--text2)">1.9.8</span>
       </div>
     </div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">
@@ -6793,30 +6793,44 @@ function renderForecast(){
   let scanY=today.getFullYear(), scanM=today.getMonth();
   const tY=targetDate.getFullYear(), tM=targetDate.getMonth();
   while(scanY<tY||(scanY===tY&&scanM<=tM)){
-    const evs=getPlannedEventsForMonth(scanY,scanM).filter(ev=>!ev.auto);
+    const evs=getPlannedEventsForMonth(scanY,scanM).filter(ev=>!ev.auto).sort((a,b)=>a.date.localeCompare(b.date));
+    const mKey=scanY+'-'+String(scanM+1).padStart(2,'0');
+    const usedTx=new Set();
+    // 1) точное сопоставление: название плана есть в названии операции (±3 дня) или совпали категория+сумма+валюта
+    const matched=new Set();
     evs.forEach(ev=>{
-      if(ev.date>=lowStr&&ev.date<=targetStr){
-        // Skip if already paid: match by date + type + name in description (primary),
-        // or category + same-currency exact amount (fallback)
-        const _evT=new Date(ev.date+'T00:00:00').getTime();
-        const alreadyPaid=(S.transactions||[]).some(tx=>{
-          // оплата могла пройти на несколько дней раньше/позже плановой даты
-          if(!tx.date||Math.abs(new Date(tx.date+'T00:00:00').getTime()-_evT)>3*86400000)return false;
-          if(ev.type==='expense'&&tx.type!=='expense')return false;
-          if(ev.type==='income'&&tx.type!=='income')return false;
-          const evName=(ev.name||'').toLowerCase().trim();
-          const txDesc=((tx.name||'')+' '+(tx.description||'')).toLowerCase();
-          // Primary: название плана встречается в названии операции
-          if(evName.length>2&&txDesc.includes(evName))return true;
-          // Fallback: same category + exact amount in same currency
-          const sameCat=ev.cat&&tx.cat&&ev.cat===tx.cat;
-          const sameCur=(ev.currency||'RUB')===(tx.currency||'RUB');
-          const sameAmt=(ev.amount||0)===( tx.amount||0);
-          if(sameCat&&sameCur&&sameAmt&&sameAmt)return true;
-          return false;
-        });
-        if(!alreadyPaid) events.push({...ev,_src:'plan'});
+      const _evT=new Date(ev.date+'T00:00:00').getTime();
+      const evName=(ev.name||'').toLowerCase().trim();
+      const tx=(S.transactions||[]).find(tx=>{
+        if(usedTx.has(tx.id)||!tx.date)return false;
+        if(Math.abs(new Date(tx.date+'T00:00:00').getTime()-_evT)>3*86400000)return false;
+        if(ev.type!==tx.type)return false;
+        const txDesc=((tx.name||'')+' '+(tx.description||'')).toLowerCase();
+        if(evName.length>2&&txDesc.includes(evName))return true;
+        return !!(ev.cat&&tx.cat&&ev.cat===tx.cat&&(ev.currency||'RUB')===(tx.currency||'RUB')&&(ev.amount||0)===(tx.amount||0));
+      });
+      if(tx){usedTx.add(tx.id);matched.add(ev);}
+    });
+    // 2) взаимозачёт по категории за месяц: остаток плана = план − фактические расходы категории
+    const factByCat={};
+    (S.transactions||[]).forEach(tx=>{
+      if(tx.type!=='expense'||usedTx.has(tx.id)||!tx.cat||!tx.date||tx.date.slice(0,7)!==mKey||tx.date>realTodayStr)return;
+      factByCat[tx.cat]=(factByCat[tx.cat]||0)+toRUB(tx.amount||0,tx.currency||'RUB');
+    });
+    evs.forEach(ev=>{
+      if(matched.has(ev))return;
+      let e2={...ev,_src:'plan'};
+      if(ev.type==='expense'&&ev.cat&&factByCat[ev.cat]>0){
+        const evRUB=toRUB(ev.amount||0,ev.currency||'RUB');
+        const take=Math.min(evRUB,factByCat[ev.cat]);
+        factByCat[ev.cat]-=take;
+        if(take>0&&evRUB>0){
+          e2.amount=(ev.amount||0)*(evRUB-take)/evRUB;
+          e2._netted=Math.round(take);
+          e2._origAmt=ev.amount;
+        }
       }
+      if(ev.date>=lowStr&&ev.date<=targetStr&&(e2.amount||0)>0.5)events.push(e2);
     });
     scanM++;if(scanM>11){scanM=0;scanY++;}
   }
@@ -6904,7 +6918,7 @@ function renderForecast(){
               <span style="font-size:14px">${icon}</span>
               <div>
                 <div style="font-size:13px">${e.name||'—'}</div>
-                <div style="font-size:11px;color:var(--text3)">${e._src==='credit'?'Кредит':'Плановая'}</div>
+                <div style="font-size:11px;color:var(--text3)">${e._src==='credit'?'Кредит':'Плановая'}${e._netted?' · план '+fmt(e._origAmt,e.currency||'RUB')+', уже оплачено в категории ≈'+fmt(e._netted,'RUB'):''}</div>
               </div>
             </div>
             <span style="font-size:13px;font-weight:600;color:${isInc?'var(--green)':'var(--red)'}">${isInc?'+':'−'}${fmt(Math.round(amtRUB),'RUB')}</span>
