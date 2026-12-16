@@ -661,7 +661,7 @@ body{background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSy
       </div>
       <div style="display:flex;justify-content:space-between;align-items:center">
         <span style="color:var(--text2)">Версия:</span>
-        <span style="color:var(--text2)">1.9.4</span>
+        <span style="color:var(--text2)">1.9.5</span>
       </div>
     </div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">
@@ -6744,7 +6744,9 @@ function renderForecast(){
   const today=startDate;
   const todayStr=fcDateFromEl.value;
   const targetStr=fcDateEl.value;
-  const isFromToday=todayStr===realTodayStr;
+  const isFromToday=todayStr<=realTodayStr; // старт в прошлом/сегодня: баланс уже «сейчас»
+  // события раньше сегодняшнего дня уже отражены в текущем балансе — повторно не считаем
+  const lowStr=todayStr>realTodayStr?todayStr:realTodayStr;
 
   // --- Текущий ликвидный баланс (реальный, сейчас) ---
   const liquidAccs=S.accounts.filter(a=>a.type==='Наличные'||a.type==='Дебетовая карта');
@@ -6791,16 +6793,18 @@ function renderForecast(){
   while(scanY<tY||(scanY===tY&&scanM<=tM)){
     const evs=getPlannedEventsForMonth(scanY,scanM).filter(ev=>!ev.auto);
     evs.forEach(ev=>{
-      if(ev.date>=todayStr&&ev.date<=targetStr){
+      if(ev.date>=lowStr&&ev.date<=targetStr){
         // Skip if already paid: match by date + type + name in description (primary),
         // or category + same-currency exact amount (fallback)
+        const _evT=new Date(ev.date+'T00:00:00').getTime();
         const alreadyPaid=(S.transactions||[]).some(tx=>{
-          if(tx.date!==ev.date)return false;
+          // оплата могла пройти на несколько дней раньше/позже плановой даты
+          if(!tx.date||Math.abs(new Date(tx.date+'T00:00:00').getTime()-_evT)>3*86400000)return false;
           if(ev.type==='expense'&&tx.type!=='expense')return false;
           if(ev.type==='income'&&tx.type!=='income')return false;
           const evName=(ev.name||'').toLowerCase().trim();
-          const txDesc=(tx.description||'').toLowerCase();
-          // Primary: name mentioned in description
+          const txDesc=((tx.name||'')+' '+(tx.description||'')).toLowerCase();
+          // Primary: название плана встречается в названии операции
           if(evName.length>2&&txDesc.includes(evName))return true;
           // Fallback: same category + exact amount in same currency
           const sameCat=ev.cat&&tx.cat&&ev.cat===tx.cat;
@@ -6822,7 +6826,7 @@ function renderForecast(){
     const ty2=targetDate.getFullYear(),tm2=targetDate.getMonth();
     while(sy<ty2||(sy===ty2&&sm<=tm2)){
       const dayStr=`${sy}-${String(sm+1).padStart(2,'0')}-${String(c.day).padStart(2,'0')}`;
-      if(dayStr>=todayStr&&dayStr<=targetStr){
+      if(dayStr>=lowStr&&dayStr<=targetStr){
         // Уже оплачен в этом месяце?
         if(c.lastPayDate){const lp=new Date(c.lastPayDate);if(lp.getFullYear()===sy&&lp.getMonth()===sm){sm++;if(sm>11){sm=0;sy++;}continue;}}
         // Завершён?
