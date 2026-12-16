@@ -661,7 +661,7 @@ body{background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSy
       </div>
       <div style="display:flex;justify-content:space-between;align-items:center">
         <span style="color:var(--text2)">Версия:</span>
-        <span style="color:var(--text2)">1.10.6</span>
+        <span style="color:var(--text2)">1.11.0</span>
       </div>
     </div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">
@@ -3391,9 +3391,21 @@ async function refreshQuotes(){
 }
 // ===== ПОКУПКА / ПРОДАЖА БУМАГИ С БРОКЕРСКОГО СЧЁТА =====
 let _buyBrokerId=null,_bt={};
+let _buyEdit=null; // {assetId,tradeId} — режим правки существующей сделки
+// остаток брокерского счёта без редактируемой сделки
+function _brokerBalExcl(brokerId){
+  if(!_buyEdit)return calcBalance('asset:'+brokerId);
+  const a=S.assets.find(x=>x.id===_buyEdit.assetId);
+  if(!a)return calcBalance('asset:'+brokerId);
+  const keep=a.trades;
+  a.trades=(keep||[]).filter(t=>t.id!==_buyEdit.tradeId);
+  try{return calcBalance('asset:'+brokerId);}finally{a.trades=keep;}
+}
 function openBuyModal(brokerId,type){
   const b=S.assets.find(x=>x.id===brokerId);
   if(!b)return;
+  _buyEdit=null;
+  ['buy-type','buy-pos'].forEach(i=>{const e=document.getElementById(i);if(e)e.disabled=false;});
   _buyBrokerId=brokerId;
   _bt={type:type||'buy',date:today(),qty:'',price:'',pct:_lastMarkup(),buy:'',accId:'asset:'+brokerId};
   document.getElementById('buy-type').value=_bt.type;
@@ -3429,7 +3441,7 @@ function buyFillPos(selId){
 function buyTypeChange(){
   _bt.type=document.getElementById('buy-type').value;
   const sell=_bt.type==='sell';
-  document.getElementById('buy-title').textContent=sell?'Продажа бумаги':'Покупка бумаги';
+  document.getElementById('buy-title').textContent=(_buyEdit?'Изменить: ':'')+(sell?'продажа бумаги':'покупка бумаги').replace(/^./,c=>_buyEdit?c:c.toUpperCase());
   document.getElementById('buy-pct-l').textContent=sell?'Вычет, %':'Надбавка, %';
   document.getElementById('buy-eff-l').textContent=sell?'Цена продажи':'Цена покупки';
   buyFillPos();
@@ -3464,7 +3476,7 @@ function buyRefresh(){
   const b=S.assets.find(x=>x.id===_buyBrokerId);
   if(!b||!el)return;
   const cur=b.currency||'RUB';
-  const bal=calcBalance('asset:'+b.id);
+  const bal=_brokerBalExcl(b.id);
   const srcEl=document.getElementById('buy-src');
   if(srcEl)srcEl.innerHTML=_quotes.updated?'Справочник UZSE обновлён '+new Date(_quotes.updated).toLocaleString('ru-RU',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}):'';
   document.getElementById('buy-broker-info').textContent='Брокерский счёт «'+b.name+'» · остаток '+fmt(bal,cur);
@@ -3491,13 +3503,17 @@ async function saveBuy(){
     if(t.type==='sell')return alert('Выберите бумагу для продажи');
     asset={name,ticker,assetType:document.getElementById('buy-kind').value,currency:cur,cur:t.price,trades:[]};
   }
-  const trades=[...(asset.trades||[])];
+  let trades=[...(asset.trades||[])];
   // позиция, созданная до появления сделок, превращается в «начальную» сделку
   if(!trades.length&&asset.qty){trades.push({id:_tid(),type:'buy',date:'',qty:asset.qty,price:asset.buy,pct:0,buy:asset.buy,fee:0,accId:'',legacy:true});}
-  trades.push(t);
+  if(_buyEdit){
+    const k=trades.findIndex(x=>x.id===_buyEdit.tradeId);
+    if(k<0)return alert('Сделка не найдена');
+    t.id=_buyEdit.tradeId;trades[k]=t;
+  }else trades.push(t);
   if(!invTradesValid(trades))return alert('Продаж больше, чем куплено');
   if(t.type==='buy'){
-    const need=t.qty*t.buy,bal=calcBalance('asset:'+b.id);
+    const need=t.qty*t.buy,bal=_brokerBalExcl(b.id);
     if(need>bal&&!await askYes('На брокерском счёте '+fmt(bal,cur)+', а нужно '+fmt(need,cur)+'. Остаток уйдёт в минус. Продолжить?'))return;
   }
   asset.trades=trades;
@@ -3507,7 +3523,47 @@ async function saveBuy(){
   closeM('modal-buy');
   renderAssets();renderDashboard();
   if(typeof renderAccounts==='function')renderAccounts();
-  if(typeof renderDetailTxs==='function'&&document.getElementById('dd-tx-list'))try{openDetailDrawer('asset',b.id);}catch(e){}
+  const _ed=_buyEdit;_buyEdit=null;
+  if(typeof renderDetailTxs==='function'&&document.getElementById('dd-tx-list'))try{openDetailDrawer('asset',_ed?_ed.assetId:b.id);}catch(e){}
+}
+// изменить количество / цену существующей сделки (окно покупки в режиме правки)
+function editTrade(assetId,tradeId){
+  const a=S.assets.find(x=>x.id===assetId);
+  const t=a&&(a.trades||[]).find(x=>x.id===tradeId);
+  if(!t)return;
+  const br=t.accId&&t.accId.startsWith('asset:')?S.assets.find(x=>x.id===t.accId.slice(6)&&x.assetType==='broker'):null;
+  if(!br||t.legacy){closeDetailDrawer();openAssetModal(assetId);return;} // сделка без брокерского счёта — старое окно
+  openBuyModal(br.id,t.type);
+  _buyEdit={assetId,tradeId};
+  _bt={type:t.type,date:t.date||today(),qty:t.qty,price:t.price,pct:t.pct!=null?t.pct:0,buy:t.buy,accId:t.accId};
+  document.getElementById('buy-type').value=t.type;
+  buyTypeChange(); // пересобирает список бумаг — поэтому выбор бумаги ставим после него
+  document.getElementById('buy-type').disabled=true;
+  buyFillPos(assetId);
+  const ps=document.getElementById('buy-pos');ps.value=assetId;ps.disabled=true;
+  document.getElementById('buy-new-fields').style.display='none';
+  document.getElementById('buy-date').value=_bt.date;
+  document.getElementById('buy-qty').value=t.qty;
+  document.getElementById('buy-price').value=t.price;
+  document.getElementById('buy-pct').value=_bt.pct;
+  document.getElementById('buy-eff').value=(+t.buy||0).toFixed(2);
+  buyRefresh();
+}
+// отменить сделку: бумаги, средняя цена и остаток брокера пересчитываются
+async function delTrade(assetId,tradeId){
+  const a=S.assets.find(x=>x.id===assetId);
+  const t=a&&(a.trades||[]).find(x=>x.id===tradeId);
+  if(!t)return;
+  const rest=(a.trades||[]).filter(x=>x.id!==tradeId);
+  if(!invTradesValid(rest))return alert('Нельзя отменить: после этого продано больше, чем куплено');
+  if(!await askYes((t.type==='sell'?'Отменить продажу ':'Отменить покупку ')+t.qty+' шт × '+fmtP2(t.price,a.currency||'RUB')+'? Остаток на брокерском счёте и средняя цена пересчитаются.'))return;
+  a.trades=rest;
+  if(rest.length)syncInvestAsset(a);
+  else{a.qty=0;a.buy=0;a.buyLot=0;a.buyTotal=0;a.curTotal=0;a.realized=0;}
+  await save('assets',a);
+  renderAssets();renderDashboard();
+  if(typeof renderAccounts==='function')renderAccounts();
+  try{openDetailDrawer('asset',assetId);}catch(e){}
 }
 function openAssetModal(id){
   document.getElementById('ast-id').value=id||'';
@@ -8641,6 +8697,10 @@ function renderDetailTxs(){
         <div class="txcat">${t.legacy?'Начальная позиция':fmtD(t.date)}${t.fee?' · '+(sell?'вычет ':'надбавка ')+(t.pct!=null?(+t.pct).toFixed(2)+'%':fmtP2(t.fee,cur))+' → '+fmtP2(t.buy||t.price,cur):''}</div>
       </div>
       <div style="text-align:right;flex-shrink:0"><div style="font-weight:600;color:${sell?'var(--green)':'var(--text)'}">${sell?'+':'−'}${fmt(sum,cur)}</div></div>
+      <div class="ibtns" style="margin-left:8px;flex-shrink:0" onclick="event.stopPropagation()">
+        <button class="ibtn" title="Изменить количество и цену" onclick="editTrade('${a.id}','${t.id}')">✏️</button>
+        <button class="ibtn" title="Отменить сделку" onclick="delTrade('${a.id}','${t.id}')">🗑</button>
+      </div>
     </div>`};
   };
   const _invA=kind==='asset'?S.assets.find(x=>x.id===id):null;
