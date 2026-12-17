@@ -661,7 +661,7 @@ body{background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSy
       </div>
       <div style="display:flex;justify-content:space-between;align-items:center">
         <span style="color:var(--text2)">Версия:</span>
-        <span style="color:var(--text2)">1.12.2</span>
+        <span style="color:var(--text2)">1.13.0</span>
       </div>
     </div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">
@@ -3762,6 +3762,69 @@ async function saveAsset(){
   renderAssets();renderDashboard();
   if(typeof renderAccounts==='function')renderAccounts();
 }
+let _portTab='bar',_portRange=30;
+function setPortTab(k){_portTab=k;renderAssets();}
+function setPortRange(d){_portRange=d;renderAssets();}
+// Кривая портфеля по датам: деньги у брокера, вложено (по цене покупки), итого. Цен прошлых дней нет —
+// вложено считается по сделкам, а последняя точка «итого» берётся по рыночной цене сейчас.
+function _portChartHtml(secL,pos,cashNowR){
+  const brokers=secL.filter(a=>a.assetType==='broker');
+  const todayS=today();
+  // самая ранняя дата данных
+  let first=todayS;
+  brokers.forEach(b=>{if(b.balanceSince&&b.balanceSince<first)first=b.balanceSince;});
+  pos.forEach(a=>(a.trades||[]).forEach(t=>{if(t.date&&t.date<first)first=t.date;}));
+  const addDays=(str,n)=>{const d=new Date(str+'T00:00:00');d.setDate(d.getDate()+n);return _ymd(d);};
+  let from=_portRange>0?addDays(todayS,-_portRange):first;
+  if(from<first)from=first;
+  const dates=[];for(let d=from;d<=todayS;d=addDays(d,1)){dates.push(d);if(dates.length>800)break;}
+  if(dates.length<2)dates.unshift(addDays(todayS,-1));
+  const cashAt=(b,d)=>{
+    let v=+b.initialAmount||0;
+    const since=b.balanceSince||'';
+    (S.transactions||[]).forEach(tx=>{
+      const dk=(tx.date||'').slice(0,10);if(!dk||dk>d||dk<since)return;
+      const acc='asset:'+b.id;
+      if(tx.type==='transfer'){if(tx.toAccountId===acc)v+=(+tx.toAmount||+tx.amount||0);if(tx.accountId===acc)v-=(+tx.amount||0);}
+      else if(tx.accountId===acc){v+=tx.type==='income'?(+tx.amount||0):-(+tx.amount||0);}
+    });
+    S.assets.forEach(a=>(a.trades||[]).forEach(t=>{
+      if(t.accId!=='asset:'+b.id||!t.date||t.date>d||(since&&t.date<since))return;
+      v+=(t.type==='sell'?1:-1)*(+t.qty||0)*(+t.buy||+t.price||0);
+    }));
+    return v;
+  };
+  // сверяем с текущим балансом, чтобы последняя точка совпадала с карточкой
+  const offs={};brokers.forEach(b=>{offs[b.id]=calcBalance('asset:'+b.id)-cashAt(b,todayS);});
+  const cash=dates.map(d=>brokers.reduce((x,b)=>x+toRUB(cashAt(b,d)+offs[b.id],b.currency||'RUB'),0));
+  const inv=dates.map(d=>pos.reduce((x,a)=>{
+    const tr=(a.trades||[]).filter(t=>!t.date||t.date<=d);
+    const c=(a.trades&&a.trades.length)?posFromTrades(tr).cost:(a.buyTotal||0);
+    return x+toRUB(c,a.currency||'RUB');
+  },0));
+  const tot=cash.map((c,i)=>c+inv[i]);
+  const mkt=cashNowR+pos.reduce((x,a)=>x+toRUB(a.curTotal||0,a.currency||'RUB'),0);
+  const n=dates.length,W=600,H=190,L=44,Rr=8,T=10,B=22;
+  const maxY=Math.max(...tot,mkt,1)*1.08;
+  const X=i=>L+(W-L-Rr)*i/(n-1),Y=v=>T+(H-T-B)*(1-v/maxY);
+  const path=arr=>arr.map((v,i)=>(i?'L':'M')+X(i).toFixed(1)+' '+Y(v).toFixed(1)).join(' ');
+  const nice=v=>v>=1e6?(v/1e6).toFixed(1)+' млн':v>=1e3?(v/1e3).toFixed(v<1e4?1:0)+' тыс':Math.round(v)+'';
+  const grid=[0,.5,1].map(f=>{const y=Y(maxY*f);return `<line x1="${L}" x2="${W-Rr}" y1="${y}" y2="${y}" stroke="var(--border)" stroke-dasharray="3 4"/><text x="${L-5}" y="${y+3}" text-anchor="end" fill="var(--text3)" font-size="9">${nice(maxY*f)}</text>`;}).join('');
+  const rng=[[7,'7 дн'],[30,'30 дн'],[90,'90 дн'],[0,'Всё']].map(([d,t])=>`<button onclick="setPortRange(${d})" style="padding:2px 10px;border-radius:12px;border:1px solid ${_portRange===d?'rgba(139,92,246,.7)':'var(--border)'};background:${_portRange===d?'rgba(139,92,246,.22)':'transparent'};color:${_portRange===d?'#c4b5fd':'var(--text2)'};font-size:11px;cursor:pointer">${t}</button>`).join('');
+  return `<div style="display:flex;gap:6px;margin-bottom:6px;align-items:center"><span style="font-size:11px;color:var(--text3)">Срок:</span>${rng}</div>
+    <svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto">${grid}
+      <path d="${path(inv)}" fill="none" stroke="#22c55e" stroke-width="1.6" stroke-dasharray="5 3"/>
+      <path d="${path(cash)}" fill="none" stroke="#64748b" stroke-width="1.6"/>
+      <path d="${path(tot)}" fill="none" stroke="#8b5cf6" stroke-width="2.4"/>
+      <circle cx="${X(n-1)}" cy="${Y(mkt)}" r="4" fill="#8b5cf6" stroke="var(--bg1)" stroke-width="1.5"><title>Сейчас по рынку: ${fmt(mkt,'RUB')}</title></circle>
+      <text x="${L}" y="${H-5}" fill="var(--text3)" font-size="9">${fmtD(dates[0])}</text><text x="${W-Rr}" y="${H-5}" text-anchor="end" fill="var(--text3)" font-size="9">${fmtD(dates[n-1])}</text></svg>
+    <div style="display:flex;flex-wrap:wrap;gap:4px 14px;font-size:11px;color:var(--text2);margin-top:4px">
+      <span><i style="display:inline-block;width:14px;border-top:2.4px solid #8b5cf6;vertical-align:middle"></i> Итого ${fmt(tot[n-1],'RUB')}</span>
+      <span><i style="display:inline-block;width:14px;border-top:2px dashed #22c55e;vertical-align:middle"></i> Вложено в бумаги ${fmt(inv[n-1],'RUB')}</span>
+      <span><i style="display:inline-block;width:14px;border-top:2px solid #64748b;vertical-align:middle"></i> Деньги у брокера ${fmt(cash[n-1],'RUB')}</span>
+      <span style="color:var(--text3)">● по рынку сейчас ${fmt(mkt,'RUB')}</span></div>
+    <div style="font-size:10px;color:var(--text3);margin-top:3px">Истории цен нет: «вложено» считается по цене покупки, последняя точка — по рыночной.</div>`;
+}
 let _portSum=0; // сумма портфеля (RUB) для расчёта долей в карточках
 function renderAssets(){
   const el=document.getElementById('assets-list');
@@ -3890,10 +3953,30 @@ function renderAssets(){
   const parts=[{n:'💵 Деньги у брокера',v:Math.max(0,cashR),c:'#64748b'},{n:'📈 Акции',v:stR,c:'#8b5cf6'},{n:'🏛 Облигации',v:bdR,c:'#22c55e'},{n:'🧩 Прочее',v:otR,c:'#f59e0b'}].filter(x=>x.v>0.5);
   const portSum=parts.reduce((x,y)=>x+y.v,0);
   const _uz=v=>FX.UZS_RUB>0?fmt(v/FX.UZS_RUB,'UZS'):''; // дубль суммы в сумах
+  const _tabBtn=(k,t)=>`<button onclick="setPortTab('${k}')" style="padding:3px 12px;border-radius:14px;border:1px solid ${_portTab===k?'rgba(139,92,246,.7)':'var(--border)'};background:${_portTab===k?'rgba(139,92,246,.22)':'transparent'};color:${_portTab===k?'#c4b5fd':'var(--text2)'};font-size:12px;cursor:pointer">${t}</button>`;
+  let _body='';
+  if(_portTab==='donut'){
+    // бублик по позициям: деньги у брокера + каждая бумага
+    const PAL=['#64748b','#8b5cf6','#22c55e','#f59e0b','#38bdf8','#f472b6','#a3e635','#fb7185','#2dd4bf','#c084fc'];
+    const slices=[];
+    if(cashR>0.5)slices.push({n:'💵 Деньги у брокера',v:cashR});
+    pos.map(a=>({n:(a.ticker||a.name),v:toRUB(a.curTotal||0,a.currency||'RUB')})).filter(x=>x.v>0.5).sort((x,y)=>y.v-x.v).forEach(x=>slices.push(x));
+    slices.forEach((x,i)=>x.c=PAL[i%PAL.length]);
+    const R=60,C=2*Math.PI*R;let off=0;
+    const arcs=slices.map(x=>{const len=x.v/portSum*C;const e=`<circle r="${R}" cx="80" cy="80" fill="none" stroke="${x.c}" stroke-width="26" stroke-dasharray="${len.toFixed(2)} ${(C-len).toFixed(2)}" stroke-dashoffset="${(-off).toFixed(2)}" transform="rotate(-90 80 80)"><title>${x.n}: ${(x.v/portSum*100).toFixed(1)}%</title></circle>`;off+=len;return e;}).join('');
+    _body=`<div style="display:flex;gap:16px;align-items:center;flex-wrap:wrap">
+      <svg viewBox="0 0 160 160" style="width:170px;height:170px;flex-shrink:0"><circle r="${R}" cx="80" cy="80" fill="none" stroke="var(--bg3)" stroke-width="26"/>${arcs}
+        <text x="80" y="76" text-anchor="middle" fill="var(--text3)" font-size="9">Портфель</text><text x="80" y="92" text-anchor="middle" fill="var(--text1)" font-size="13" font-weight="700">${fmt(portSum,'RUB')}</text></svg>
+      <div style="display:flex;flex-direction:column;gap:5px;font-size:12px;flex:1;min-width:180px">${slices.map(x=>`<span style="display:flex;align-items:center;gap:6px"><i style="width:10px;height:10px;border-radius:50%;background:${x.c};flex-shrink:0"></i><span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${x.n}</span><b>${(x.v/portSum*100).toFixed(1)}%</b><span style="color:var(--text3)">${fmt(x.v,'RUB')}</span></span>`).join('')}</div></div>`;
+  }else if(_portTab==='line'){
+    _body=_portChartHtml(secL,pos,cashR);
+  }else{
+    _body=`<div style="display:flex;height:12px;border-radius:6px;overflow:hidden;background:var(--bg3)">${parts.map(x=>`<div title="${x.n}" style="width:${x.v/portSum*100}%;background:${x.c}"></div>`).join('')}</div>
+      <div style="display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:8px;font-size:12px">${parts.map((x,i)=>`<span style="display:inline-flex;align-items:center;gap:5px;background:rgba(139,92,246,.15);border:1px solid rgba(139,92,246,.4);border-radius:6px;padding:2px 8px;font-weight:600"><i style="width:9px;height:9px;border-radius:50%;background:${x.c};display:inline-block"></i>${x.n} <b>${(x.v/portSum*100).toFixed(1)}%</b> <span style="color:var(--text3)">${fmt(x.v,'RUB')} · ${_uz(x.v)}</span></span>`).join('')}</div>`;
+  }
   const allocHtml=portSum>0&&secL.length?`<div class="cbox" style="padding:10px 12px;margin:0 0 8px">
-      <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--text3);margin-bottom:6px"><span>Структура портфеля</span><span>${fmt(portSum,'RUB')} · ${_uz(portSum)}</span></div>
-      <div style="display:flex;height:12px;border-radius:6px;overflow:hidden;background:var(--bg3)">${parts.map(x=>`<div title="${x.n}" style="width:${x.v/portSum*100}%;background:${x.c}"></div>`).join('')}</div>
-      <div style="display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:8px;font-size:12px">${parts.map((x,i)=>`<span style="display:inline-flex;align-items:center;gap:5px;background:rgba(139,92,246,.15);border:1px solid rgba(139,92,246,.4);border-radius:6px;padding:2px 8px;font-weight:600"><i style="width:9px;height:9px;border-radius:50%;background:${x.c};display:inline-block"></i>${x.n} <b>${(x.v/portSum*100).toFixed(1)}%</b> <span style="color:var(--text3)">${fmt(x.v,'RUB')} · ${_uz(x.v)}</span></span>`).join('')}</div>
+      <div style="display:flex;justify-content:space-between;align-items:center;font-size:11px;color:var(--text3);margin-bottom:8px;gap:8px;flex-wrap:wrap"><span style="display:flex;gap:6px">${_tabBtn('bar','Полоса')}${_tabBtn('donut','Бублик')}${_tabBtn('line','График')}</span><span>${fmt(portSum,'RUB')} · ${_uz(portSum)}</span></div>
+      ${_body}
     </div>`:'';
   _portSum=portSum;
   el.innerHTML=(savL.length?_hdr('💰 Накопительные',savL.length+' шт.')+savL.map(_card).join(''):'')+
