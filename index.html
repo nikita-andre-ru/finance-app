@@ -661,7 +661,7 @@ body{background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSy
       </div>
       <div style="display:flex;justify-content:space-between;align-items:center">
         <span style="color:var(--text2)">Версия:</span>
-        <span style="color:var(--text2)">1.11.2</span>
+        <span style="color:var(--text2)">1.12.0</span>
       </div>
     </div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">
@@ -1395,6 +1395,33 @@ function fmtP2(n,cur='RUB'){
 }
 // строка с числом: оставляем не больше 2 знаков после запятой
 function _r2(v){const s=String(v);const m=s.match(/^(-?\d*)\.(\d+)$/);return m&&m[2].length>2?String(Math.round(parseFloat(s)*100)/100):s;}
+// ── Платёж по кредиту уже внесён? ──
+// 1) отмечен через «Оплатить» (lastPayDate в этом месяце) или
+// 2) есть расход: дата ±7 дней от дня платежа, сумма ±2% (в рублях ±5%), и либо привязан к кредиту (debtId),
+//    либо в названии/комментарии есть слово из названия кредита, либо категория «платёж по кредиту».
+function _crWords(str){return((str||'').toLowerCase().match(/[a-zа-яё]{3,}/g)||[]).filter(w=>!['банк','кредит','потребительский','займ','платёж','платеж','ипотека'].includes(w)||w==='ипотека').map(w=>w.slice(0,5));}
+function creditPayTx(c,y,m){
+  if(!c||!c.day||!c.payment)return null;
+  const due=new Date(y,m,c.day).getTime();
+  const words=_crWords(c.name);
+  const cc=c.currency||'RUB';
+  return (S.transactions||[]).find(tx=>{
+    if(tx.type!=='expense'||!tx.date)return false;
+    if(tx.debtId&&tx.debtId!==c.id)return false;
+    if(Math.abs(new Date(tx.date+'T00:00:00').getTime()-due)>7*86400000)return false;
+    const tc=tx.currency||'RUB';
+    const a=tc===cc?(tx.amount||0):toRUB(tx.amount||0,tc), p=tc===cc?c.payment:toRUB(c.payment,cc);
+    if(!(p>0)||Math.abs(a-p)/p>(tc===cc?0.02:0.05))return false;
+    if(tx.debtId===c.id)return true;
+    const ts=_crWords((tx.name||'')+' '+(tx.description||''));
+    if(words.length&&words.some(w=>ts.includes(w)))return true;
+    return tx.cat==='credit';
+  })||null;
+}
+function crPaidInMonth(c,y,m){
+  if(c.lastPayDate){const lp=new Date(c.lastPayDate);if(lp.getFullYear()===y&&lp.getMonth()===m)return true;}
+  return !!creditPayTx(c,y,m);
+}
 // Convert to RUB for dashboard totals
 function toRUB(amount,cur){
   if(cur==='RUB')return amount;
@@ -5666,7 +5693,7 @@ function renderAnalyticsPeriod(){
       const payD=new Date(m.getFullYear(),m.getMonth(),c.day);
       if(payD>=futureFrom&&payD>=fromD&&payD<=toD){
         // Проверить не оплачен ли уже в этом месяце
-        const alreadyPaid=c.lastPayDate&&(()=>{const lp=new Date(c.lastPayDate);return lp.getFullYear()===payD.getFullYear()&&lp.getMonth()===payD.getMonth();})();
+        const alreadyPaid=crPaidInMonth(c,payD.getFullYear(),payD.getMonth());
         if(!alreadyPaid) upcoming.push({name:c.name,amount:c.payment,currency:c.currency||'RUB',date:_ymd(payD),type:'credit'});
       }
       m.setMonth(m.getMonth()+1);
@@ -6720,12 +6747,8 @@ function renderPayments(){
     // Если смотрим текущий месяц — проверяем был ли платёж уже внесён
     const isCurrentMonth=(payMonth===now.getMonth()&&payYear===now.getFullYear());
     if(isCurrentMonth){
-      if(c.lastPayDate){
-        const lp=new Date(c.lastPayDate);
-        if(lp.getFullYear()===payYear&&lp.getMonth()===payMonth)return;
-      } else if(pd<now){
-        return; // день платежа прошёл и lastPayDate не задан — скрываем
-      }
+      if(crPaidInMonth(c,payYear,payMonth))return;
+      if(!c.lastPayDate&&pd<now)return; // день платежа прошёл и lastPayDate не задан — скрываем
     }
     up.push({name:c.name,amount:c.payment,date:pd,cur:c.currency||'RUB'});
   });
@@ -6891,7 +6914,7 @@ function renderForecast(){
       while(sy2<eY||(sy2===eY&&sm2<=eM)){
         const ds=`${sy2}-${String(sm2+1).padStart(2,'0')}-${String(c.day).padStart(2,'0')}`;
         if(ds>=realTodayStr&&ds<todayStr){
-          if(c.lastPayDate){const lp=new Date(c.lastPayDate);if(lp.getFullYear()===sy2&&lp.getMonth()===sm2){sm2++;if(sm2>11){sm2=0;sy2++;}continue;}}
+          if(crPaidInMonth(c,sy2,sm2)){sm2++;if(sm2>11){sm2=0;sy2++;}continue;}
           if(c.end){const[ey2,em2]=c.end.split('-').map(Number);if(sy2>ey2||(sy2===ey2&&sm2+1>em2)){sm2++;if(sm2>11){sm2=0;sy2++;}continue;}}
           preEvents.push({type:'expense',amount:c.payment,currency:c.currency||'RUB',date:ds});
         }
@@ -6924,7 +6947,7 @@ function renderForecast(){
       const dayStr=`${sy}-${String(sm+1).padStart(2,'0')}-${String(c.day).padStart(2,'0')}`;
       if(dayStr>=lowStr&&dayStr<=targetStr){
         // Уже оплачен в этом месяце?
-        if(c.lastPayDate){const lp=new Date(c.lastPayDate);if(lp.getFullYear()===sy&&lp.getMonth()===sm){sm++;if(sm>11){sm=0;sy++;}continue;}}
+        if(crPaidInMonth(c,sy,sm)){sm++;if(sm>11){sm=0;sy++;}continue;}
         // Завершён?
         if(c.end){const[ey,em]=c.end.split('-').map(Number);if(sy>ey||(sy===ey&&sm+1>em)){sm++;if(sm>11){sm=0;sy++;}continue;}}
         events.push({name:c.name||'Платёж по кредиту',type:'expense',amount:c.payment,currency:c.currency||'RUB',date:dayStr,_src:'credit',_icon:'💳'});
@@ -7715,7 +7738,7 @@ function renderDashboard(){
   // Auto debt: not yet paid this month
   const unpaidDebtRUB=S.credits.filter(c=>{
     if(!c.day||!c.payment)return false;
-    if(c.lastPayDate){const lp=new Date(c.lastPayDate);if(lp.getFullYear()===nowY&&lp.getMonth()===nowM)return false;}
+    if(crPaidInMonth(c,nowY,nowM))return false;
     if(c.end){const[ey,em]=c.end.split('-').map(Number);if(nowY>ey||(nowY===ey&&nowM+1>em))return false;}
     return true;
   }).reduce((s,c)=>s+toRUB(c.payment,c.currency||'RUB'),0);
@@ -7793,10 +7816,7 @@ function renderDashboard(){
   S.credits.forEach(c=>{
     if(!c.day||!c.payment)return;
     // Если платёж уже внесён в этом месяце — не показываем
-    if(c.lastPayDate){
-      const lp=new Date(c.lastPayDate);
-      if(lp.getFullYear()===today0.getFullYear()&&lp.getMonth()===today0.getMonth())return;
-    }
+    if(crPaidInMonth(c,today0.getFullYear(),today0.getMonth()))return;
     const pd=new Date(today0.getFullYear(),today0.getMonth(),c.day);
     if(pd<today0)pd.setMonth(pd.getMonth()+1);
     if(c.end){const[ey,em]=c.end.split('-').map(Number);if(pd>new Date(ey,em-1,c.day+1))return;}
@@ -8124,8 +8144,8 @@ async function renderCreditSchedule(){
     const pDate=new Date(p.date); pDate.setHours(0,0,0,0);
     let isPast=pDate<today;
     // Если lastPayDate в том же месяце что и этот платёж — помечаем как оплаченный
-    if(!isPast&&lastPay){
-      if(lastPay.getFullYear()===pDate.getFullYear()&&lastPay.getMonth()===pDate.getMonth())isPast=true;
+    if(!isPast){
+      if((lastPay&&lastPay.getFullYear()===pDate.getFullYear()&&lastPay.getMonth()===pDate.getMonth())||creditPayTx(c,pDate.getFullYear(),pDate.getMonth()))isPast=true;
     }
     let isNext=false;
     if(!isPast&&!foundNext){isNext=true;foundNext=true;}
