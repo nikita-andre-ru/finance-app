@@ -661,7 +661,7 @@ body{background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSy
       </div>
       <div style="display:flex;justify-content:space-between;align-items:center">
         <span style="color:var(--text2)">Версия:</span>
-        <span style="color:var(--text2)">1.12.1</span>
+        <span style="color:var(--text2)">1.12.2</span>
       </div>
     </div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">
@@ -3083,6 +3083,17 @@ function renderDepTopups(){
     </div>`).join('');
 }
 
+// Вклады с ежемесячной выплатой процентов: начало текущего расчётного периода = последняя дата выплаты
+// (то же число месяца, что и в дате открытия). После выплаты начисление считается с нуля.
+function depPeriodStart(dep,asOfStr){
+  const st=(dep.start||'').slice(0,10);
+  if(!st)return '';
+  const d0=new Date(st+'T00:00:00'),a=new Date(asOfStr+'T00:00:00');
+  const pay=(y,m)=>new Date(y,m,Math.min(d0.getDate(),new Date(y,m+1,0).getDate()));
+  let ps=pay(a.getFullYear(),a.getMonth());
+  if(ps>a)ps=pay(a.getFullYear(),a.getMonth()-1);
+  return _ymd(ps<d0?d0:ps);
+}
 // Расчёт накопленных % на дату asOf с учётом пополнений
 // Каждый взнос (начальный + пополнения) считается отдельно от своей даты
 function calcDepositAccrued(dep, asOf){
@@ -3118,7 +3129,7 @@ function calcDepositAccrued(dep, asOf){
     // Собираем все переводы на/с актива начиная с trackFrom (до asOf включительно для отката)
     const assetId=dep.id;
     const moves=[];
-    (window.S?.transactions||[]).forEach(tx=>{
+    (S.transactions||[]).forEach(tx=>{
       if(tx.type!=='transfer')return;
       // tx.date — строка YYYY-MM-DD или ISO, берём первые 10 символов
       const dateKey=(tx.date||'').slice(0,10);
@@ -3160,6 +3171,31 @@ function calcDepositAccrued(dep, asOf){
     }
 
     return Math.round(accruedStart+interest);
+  }
+
+  // Вклад с ежемесячной выплатой процентов: проценты за прошлые периоды уже выплачены,
+  // поэтому считаем только с даты последней выплаты, по реальному остатку каждого дня
+  if((subtype==='monthly_simple'||subtype==='monthly_compound')&&dep.start){
+    const psStr=depPeriodStart(dep,asOfStr);
+    const ev=[{date:dep.start.slice(0,10),amount:dep.amount||0}];
+    (dep.topups||[]).forEach(t=>{if(t.date&&t.amount>0)ev.push({date:t.date.slice(0,10),amount:t.amount});});
+    // переводы на вклад / с вклада после даты старта учёта остатка (не дублируют внесённые пополнения)
+    if(dep.id)(S.transactions||[]).forEach(tx=>{
+      if(tx.type!=='transfer')return;
+      const dk=(tx.date||'').slice(0,10);
+      if(!dk||dk<(dep.balanceSince||'0000')||dk>asOfStr)return;
+      if(tx.toAccountId===dep.id||tx.toAccountId==='asset:'+dep.id)ev.push({date:dk,amount:+(tx.toAmount||tx.amount||0)});
+      if(tx.accountId===dep.id||tx.accountId==='asset:'+dep.id)ev.push({date:dk,amount:-(tx.amount||0)});
+    });
+    let interest=0;
+    const dEnd=new Date(asOfStr+'T00:00:00');
+    for(let d=new Date(psStr+'T00:00:00');d<dEnd;d.setDate(d.getDate()+1)){
+      const key=_ymd(d);
+      // проценты начинаются со следующего дня после зачисления
+      const principal=Math.max(0,ev.reduce((x,e)=>x+(e.date<key?e.amount:0),0));
+      interest+=principal*r/365;
+    }
+    return Math.round(interest);
   }
 
   // Для обычных депозитов: считаем по каждому траншу
@@ -3789,7 +3825,8 @@ function renderAssets(){
       const _trackFrom=a.trackFrom||a.createdAt||a.start||'';
       const _daysAccrued=_trackFrom?Math.max(0,Math.round((new Date(today())-new Date(_trackFrom))/86400000)):0;
       const _depStart=(!isSavingsCard&&a.start)?a.start:'';
-      const _daysShow=_depStart?Math.max(0,Math.round((new Date(today())-new Date(_depStart))/86400000)-1):_daysAccrued;
+      const _isMonthlyPay=(a.subtype==='monthly_simple'||a.subtype==='monthly_compound');
+      const _daysShow=_isMonthlyPay?Math.max(0,Math.round((new Date(today())-new Date(depPeriodStart(a,today())))/86400000)):(_depStart?Math.max(0,Math.round((new Date(today())-new Date(_depStart))/86400000)-1):_daysAccrued);
       const accruedLine=accrued>0?`<div style="font-size:11px;margin-top:1px">Начислено: <span style="color:var(--yellow)">+${fmt(accrued,cur)}</span>${_daysShow>0?` <span style="color:var(--text2)">за ${_daysShow} дн.</span>`:''}${isSavingsCard&&dailyAccrual?` · <span style="color:var(--text2)">+${fmt(dailyAccrual,cur)}/день</span>`:''}${totalInc&&!isSavingsCard?` · За срок: <span style="color:var(--green)">+${fmt(totalInc,cur)}</span>`:''}${a.end&&!isSavingsCard?` · до ${fmtD(a.end)}`:''}</div>`:'';
       return`<div class="item" data-dnd-id="${a.id}" onclick="openDetailDrawer('asset','${a.id}')" style="cursor:pointer">
         ${isManualAst?`<div class="dnd-handle" onclick="event.stopPropagation()">⠿</div>`:''}
