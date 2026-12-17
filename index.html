@@ -661,7 +661,7 @@ body{background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSy
       </div>
       <div style="display:flex;justify-content:space-between;align-items:center">
         <span style="color:var(--text2)">Версия:</span>
-        <span style="color:var(--text2)">1.12.0</span>
+        <span style="color:var(--text2)">1.12.1</span>
       </div>
     </div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">
@@ -916,7 +916,7 @@ body{background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSy
     <!-- Уже начислено — для накопительного счёта -->
     <div id="ast-dep-accrued-row" style="display:none">
       <div class="fr">
-        <div class="fg"><label class="fl">Уже начислено %</label><input class="fi" id="ast-dep-accrued-start" type="number" step="0.01" placeholder="0" oninput="depCalcPreview()"></div>
+        <div class="fg"><label class="fl">Начислено на сегодня (можно править по данным банка)</label><input class="fi" id="ast-dep-accrued-start" type="number" step="0.01" placeholder="0" oninput="depCalcPreview()"></div>
       </div>
     </div>
     <div class="fg"><label class="fl">Вид начисления %</label>
@@ -3633,7 +3633,9 @@ function openAssetModal(id){
       document.getElementById('ast-dep-subtype').value=a.subtype||'fixed';
       const br=document.getElementById('ast-dep-bal-ref');if(br)br.value=a.balRef||'';
       const bper=document.getElementById('ast-dep-bal-period');if(bper)bper.value=a.balPeriod||'daily';
-      const accs=document.getElementById('ast-dep-accrued-start');if(accs)accs.value=a.accruedStart||'';
+      const accs=document.getElementById('ast-dep-accrued-start');
+      // накопительный счёт: показываем реально начисленное на сегодня — его можно поправить руками (сверка с банком)
+      if(accs)accs.value=(a.subtype==='balance_min'||a.subtype==='balance_avg')?(Math.round(calcDepositAccrued(a,today()))||''):(a.accruedStart||'');
       _depTopups=JSON.parse(JSON.stringify(a.topups||[]));
       renderDepTopups();
       document.getElementById('ast-deposit-fields').style.display='';
