@@ -410,27 +410,29 @@ body{background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSy
 
 <!-- ===== MARKET ===== -->
 <div id="page-market" class="page">
-  <div class="shdr"><h3>Анализ рынка UZ</h3><button class="btn btn-sm" onclick="renderMarket(true)">🔄</button></div>
+  <div class="shdr"><h3>Анализ рынка UZ</h3><button class="btn btn-sm" onclick="renderMarket(true)">🔄 Обновить</button></div>
   <div id="mk-review"></div>
-  <div style="background:var(--bg2);border:1px solid var(--border);border-radius:14px;padding:14px;margin-bottom:12px">
-    <div style="font-weight:600;margin-bottom:8px">Распределить пополнение</div>
-    <div style="display:flex;gap:8px;align-items:center;margin-bottom:8px">
-      <input id="mk-amount" type="number" inputmode="decimal" placeholder="Сумма, сум" style="flex:1" oninput="renderMarketPlan()">
-      <span style="font-size:12px;color:var(--text3)">сум</span>
+  <div class="card">
+    <div class="card-title">Распределить пополнение</div>
+    <div class="fg"><label class="fl">Сумма пополнения, сум</label><input class="fi" id="mk-amount" type="number" inputmode="decimal" placeholder="Например, 20000000" oninput="renderMarketPlan()"></div>
+    <div style="display:flex;gap:8px">
+      <div class="fg" style="flex:1"><label class="fl" style="font-size:10px">Акции %</label><input class="fi" id="mk-ps" type="number" value="55" oninput="renderMarketPlan()"></div>
+      <div class="fg" style="flex:1"><label class="fl" style="font-size:10px">Облигации %</label><input class="fi" id="mk-pb" type="number" value="30" oninput="renderMarketPlan()"></div>
+      <div class="fg" style="flex:1"><label class="fl" style="font-size:10px">Резерв % (≤15)</label><input class="fi" id="mk-pr" type="number" value="15" max="15" oninput="renderMarketPlan()"></div>
     </div>
-    <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;font-size:11px;color:var(--text3)">
-      <label>Акции %<input id="mk-ps" type="number" value="60" oninput="renderMarketPlan()"></label>
-      <label>Облигации %<input id="mk-pb" type="number" value="30" oninput="renderMarketPlan()"></label>
-      <label>Резерв %<input id="mk-pr" type="number" value="10" oninput="renderMarketPlan()"></label>
-      <label>Макс. на эмитента %<input id="mk-cap" type="number" value="20" oninput="renderMarketPlan()"></label>
-      <label>Торг. дней из 30 ≥<input id="mk-liq" type="number" value="8" oninput="renderMarketPlan()"></label>
-      <label>Мин. доходность обл. %<input id="mk-miny" type="number" value="20" oninput="renderMarketPlan()"></label>
-      <label>Наценка брокера %<input id="mk-fee" type="number" value="1" step="0.1" oninput="renderMarketPlan()"></label>
+    <div style="display:flex;gap:8px">
+      <div class="fg" style="flex:1"><label class="fl" style="font-size:10px">Макс. на эмитента %</label><input class="fi" id="mk-cap" type="number" value="20" oninput="renderMarketPlan()"></div>
+      <div class="fg" style="flex:1"><label class="fl" style="font-size:10px">Торг. дней из 30 ≥</label><input class="fi" id="mk-liq" type="number" value="8" oninput="renderMarketPlan()"></div>
+    </div>
+    <div style="display:flex;gap:8px">
+      <div class="fg" style="flex:1;margin-bottom:0"><label class="fl" style="font-size:10px">Доходность обл. от %</label><input class="fi" id="mk-miny" type="number" value="20" oninput="renderMarketPlan()"></div>
+      <div class="fg" style="flex:1;margin-bottom:0"><label class="fl" style="font-size:10px">Наценка брокера %</label><input class="fi" id="mk-fee" type="number" value="1" step="0.1" oninput="renderMarketPlan()"></div>
     </div>
   </div>
   <div id="mk-plan"></div>
+  <div id="mk-have"></div>
   <div id="mk-table"></div>
-  <div style="font-size:11px;color:var(--text3);margin:12px 0">Данные: uzse.uz. Расчёт — механический по истории торгов (ликвидность, волатильность, динамика), не инвестиционная рекомендация.</div>
+  <div style="font-size:11px;color:var(--text3);margin:12px 0">Данные: uzse.uz. Расчёт механический по истории торгов и оценкам агента, не инвестиционная рекомендация. Лимитная цена — ориентир для заявки, не гарантия исполнения.</div>
 </div>
 
 <!-- ===== BUDGET ===== -->
@@ -687,7 +689,7 @@ body{background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSy
       </div>
       <div style="display:flex;justify-content:space-between;align-items:center">
         <span style="color:var(--text2)">Версия:</span>
-        <span style="color:var(--text2)">1.15.0</span>
+        <span style="color:var(--text2)">1.16.0</span>
       </div>
     </div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">
@@ -3458,17 +3460,18 @@ async function renderMarket(force){
   renderMarketPlan();
 }
 function renderMarketPlan(){
-  if(!_mk.hist){document.getElementById('mk-plan').innerHTML='<div style="color:var(--text3);font-size:13px">Нет данных. Запустите сбор истории (GitHub Actions: UZSE market history).</div>';return;}
+  const el=document.getElementById('mk-plan');
+  if(!_mk.hist){el.innerHTML='<div class="card" style="color:var(--text3);font-size:13px">Нет данных. Запустите сбор истории (GitHub Actions: UZSE market history).</div>';return;}
   const g=id=>parseFloat(document.getElementById(id).value)||0;
-  const amount=g('mk-amount'),ps=g('mk-ps'),pb=g('mk-pb'),pr=g('mk-pr'),cap=g('mk-cap'),liq=g('mk-liq'),fee=g('mk-fee')/100;
+  const amount=g('mk-amount'),ps=g('mk-ps'),pb=g('mk-pb'),cap=g('mk-cap'),liq=g('mk-liq'),fee=g('mk-fee')/100;
+  const pr=Math.min(15,g('mk-pr'));
   const all=mkMetrics();
   const okBase=m=>m.price>0&&m.days30>=liq&&m.flag!=='avoid';
   const stocks=all.filter(m=>m.kind==='STK'&&okBase(m));
   const bonds=all.filter(m=>m.kind==='BND'&&m.currency==='UZS'&&okBase(m)&&m.face>0&&m.coupon>0&&(m.status||'В обращении')==='В обращении');
   const sc=(_mk.review&&_mk.review.scores)||{};
   const minY=g('mk-miny');
-  const yrs=m=>{const t=m.maturity?(new Date(m.maturity)-new Date())/31557600000:0;return t>0.05?t:null;};
-  bonds.forEach(m=>{const y=yrs(m);m.years=y;const c=m.coupon/100*m.face;
+  bonds.forEach(m=>{const t=m.maturity?(new Date(m.maturity)-new Date())/31557600000:0;const y=t>0.05?t:null;const c=m.coupon/100*m.face;
     m.yld=y?(c+(m.face-m.price)/y)/((m.face+m.price)/2)*100:m.coupon/(m.price/m.face);});
   const bondsOk=bonds.filter(m=>m.yld>=minY);
   _mkRank(stocks,'avgVol',false);_mkRank(stocks,'ret30',false);_mkRank(bondsOk,'avgVol',false);_mkRank(bondsOk,'yld',false);
@@ -3477,35 +3480,64 @@ function renderMarketPlan(){
     m.score=haveSc?(0.4*(x.g==null?3:x.g)/10+0.4*(x.d==null?3:x.d)/10+0.1*m.r_avgVol+0.1*m.r_ret30):(0.7*m.r_avgVol+0.3*m.r_ret30);
     m.score+=(m.flag==='watch'?-0.15:0)+(m.flag==='prefer'?0.15:0)+0.02;});
   bondsOk.forEach(m=>{m.score=0.7*m.r_yld+0.3*m.r_avgVol+0.02;});
-  bonds.length=0;bondsOk.forEach(x=>bonds.push(x));
-  window._mkHaveSc=haveSc;
-  const topS=stocks.sort((a,b)=>b.score-a.score).slice(0,6),topB=bonds.sort((a,b)=>b.score-a.score).slice(0,3);
+  const topS=stocks.sort((a,b)=>b.score-a.score).slice(0,6),topB=bondsOk.sort((a,b)=>b.score-a.score).slice(0,3);
+  // лимитная цена из прошлых показателей: нижняя четверть закрытий за 90 дней, но не ниже «1,5 дневных волатильностей» от последнего закрытия
+  const hist=_mk.hist.items;
+  [...topS,...topB].forEach(m=>{
+    const cl=(hist[m.isin].d||[]).filter(r=>r[3]>0&&r[1]).slice(-60).map(r=>r[1]).sort((a,b)=>a-b);
+    const p25=cl.length?cl[Math.floor((cl.length-1)*0.25)]:m.price;
+    const floor=m.price*(1-Math.min(0.12,1.5*(m.vola||1)/100));
+    m.limit=Math.min(m.price,Math.max(p25,floor));
+    if(m.kind==='STK'&&m.limit>=100)m.limit=Math.round(m.limit);else if(m.kind==='STK')m.limit=Math.round(m.limit*100)/100;else m.limit=Math.round(m.limit);
+  });
   const tot=ps+pb+pr||1;
   const fS=amount*ps/tot,fB=amount*pb/tot,fR=amount*pr/tot,capAbs=amount*cap/100;
   const rows=[];let spent=0;
   [[topS,fS,'Акция'],[topB,fB,'Облигация']].forEach(([picks,budget,lbl])=>{
     const al=_mkWaterfill(picks,budget,capAbs);
     picks.forEach(p=>{
-      const unit=p.price*(1+fee);const qty=amount>0?Math.floor(al[p.isin]/unit):0;
+      const unit=p.limit*(1+fee);const qty=amount>0?Math.floor(al[p.isin]/unit):0;
       const cost=qty*unit;spent+=cost;rows.push({p,lbl,qty,cost});
     });
   });
-  const el=document.getElementById('mk-plan');
   const f0=n=>new Intl.NumberFormat('ru-RU').format(Math.round(n));
+  const fp=n=>n>=100?f0(n):new Intl.NumberFormat('ru-RU',{maximumFractionDigits:2}).format(n);
+  const pill='background:transparent;color:#c4b5fd;border:1px solid rgba(139,92,246,.45);border-radius:6px;padding:2px 8px;font-size:12px';
   let h='';
   if(amount>0){
-    h+=`<div style="font-weight:600;margin:4px 0 8px">Что купить на ${f0(amount)} сум</div>`;
-    h+=rows.filter(r=>r.qty>0).map(r=>`<div style="background:var(--bg2);border:1px solid var(--border);border-radius:12px;padding:10px 12px;margin-bottom:8px">
-      <div style="display:flex;justify-content:space-between;gap:8px"><b>${r.p.ticker||''}</b><b>${r.qty} шт · ${f0(r.cost)} сум</b></div>
-      <div style="font-size:11px;color:var(--text3)">${r.lbl} · ${r.p.name||''} · цена ${f0(r.p.price)} (+${(fee*100).toFixed(1)}%) · ${(r.cost/amount*100).toFixed(1)}% суммы${r.p.flag==='watch'?' · ⚠ под наблюдением':''}${r.p.flag==='prefer'?' · ★ отмечена агентом':''}</div></div>`).join('');
+    const buy=rows.filter(r=>r.qty>0);
+    h+=`<div class="shdr" style="margin-top:6px"><h3>Что купить на ${f0(amount)} сум</h3></div>`;
+    h+=buy.length?buy.map(r=>`<div class="card" style="padding:12px 14px;margin-bottom:8px">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+        <div style="min-width:0"><b style="font-size:15px">${r.p.ticker||r.p.isin}</b> <span style="font-size:11px;color:var(--text3)">${r.lbl}</span>
+          <div style="font-size:11px;color:var(--text3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${(r.p.name||'').replace(/</g,'&lt;')}</div></div>
+        <span style="${pill};flex-shrink:0">${(r.cost/amount*100).toFixed(1)}%</span></div>
+      <div style="display:grid;grid-template-columns:1.2fr .8fr 1.2fr;gap:6px;margin-top:10px;font-size:12px">
+        <div><div style="color:var(--text3);font-size:10px">ЛИМИТ (закрытие ${fp(r.p.price)})</div><b>${fp(r.p.limit)}</b> <span style="color:var(--text3)">${((r.p.limit/r.p.price-1)*100).toFixed(1)}%</span></div>
+        <div><div style="color:var(--text3);font-size:10px">КОЛ-ВО</div><b>${f0(r.qty)}</b></div>
+        <div style="text-align:right"><div style="color:var(--text3);font-size:10px">СУММА (с ${(fee*100).toFixed(1)}%)</div><b>${f0(r.cost)}</b></div></div>
+      ${r.p.yld?`<div style="font-size:11px;color:var(--text3);margin-top:6px">Доходность к погашению ≈${r.p.yld.toFixed(1)}% годовых · купон ${r.p.coupon}%</div>`:''}
+      ${r.p.g!=null?`<div style="font-size:11px;color:var(--text3);margin-top:6px">Рост ${r.p.g}/10 · дивиденды ${r.p.dv}/10${r.p.note?' · '+r.p.note.replace(/</g,'&lt;'):''}</div>`:''}
+      ${r.p.flag==='watch'?'<div style="font-size:11px;color:#f59e0b;margin-top:4px">⚠ под наблюдением агента</div>':''}</div>`).join(''):'<div class="card" style="font-size:13px;color:var(--text3)">Подходящих бумаг не нашлось — смягчите фильтры.</div>';
+    if(!topB.length)h+=`<div style="font-size:12px;color:var(--text3);margin:-2px 0 8px">Облигаций с доходностью от ${minY}% и достаточной ликвидностью сейчас нет — их доля осталась в резерве.</div>`;
     const left=amount-spent;
-    h+=`<div style="font-size:13px;margin:6px 0 14px">Остаётся на счёте: <b>${f0(left)} сум</b> (резерв ${f0(fR)} + недобор из-за целых штук)</div>`;
+    h+=`<div class="card" style="padding:12px 14px"><div style="display:flex;justify-content:space-between;font-size:13px"><span style="color:var(--text2)">Куплено</span><b>${f0(spent)} сум · ${(spent/amount*100).toFixed(1)}%</b></div>
+      <div style="display:flex;justify-content:space-between;font-size:13px;margin-top:6px"><span style="color:var(--text2)">Остаётся (резерв ${pr}% + остатки)</span><b>${f0(left)} сум · ${(left/amount*100).toFixed(1)}%</b></div></div>`;
   }
   el.innerHTML=h;
-  const tb=[...topS.map(m=>[m,'Акция']),...topB.map(m=>[m,'Облигация'])];
-  document.getElementById('mk-table').innerHTML=`<div style="font-weight:600;margin:4px 0 8px">Отобранные бумаги</div>${window._mkHaveSc?'':'<div style="font-size:11px;color:var(--text3);margin-bottom:6px">Оценок потенциала роста и дивидендов от агента пока нет — акции отобраны только по ликвидности и динамике.</div>'}`+tb.map(([m,l])=>`<div style="font-size:12px;border-bottom:1px solid var(--border);padding:6px 0">
-    <b>${m.ticker||m.isin}</b> <span style="color:var(--text3)">${l} · оборот ${f0(m.avgVol/1e6)} млн/день · ${m.days30} дн. из 30 торговалось</span><br>
-    <span style="color:var(--text3)">30д ${m.ret30==null?'—':m.ret30.toFixed(1)+'%'} · 90д ${m.ret90==null?'—':m.ret90.toFixed(1)+'%'} · волатильность ${m.vola==null?'—':m.vola.toFixed(1)+'%/день'}${m.yld?' · к погашению ≈'+m.yld.toFixed(1)+'% годовых (купон '+m.coupon+'%)':''}${m.g!=null?' · рост '+m.g+'/10, дивиденды '+m.dv+'/10':''}${m.note?'<br>'+m.note.replace(/</g,'&lt;'):''}</span></div>`).join('');
+  // уже имеющиеся позиции и доля в портфеле
+  const inv=(S.assets||[]).filter(a=>a.assetType&&a.assetType.startsWith('invest')&&a.ticker);
+  const brokerRub=(S.assets||[]).filter(a=>a.assetType==='broker').reduce((s,a)=>s+toRUB(calcBalance('asset:'+a.id),a.currency||'RUB'),0);
+  const invRub=(S.assets||[]).filter(a=>a.assetType&&a.assetType.startsWith('invest')).reduce((s,a)=>s+toRUB(a.curTotal||0,a.currency||'RUB'),0);
+  const port=brokerRub+invRub;
+  const hv=document.getElementById('mk-have');
+  hv.innerHTML=inv.length?`<div class="shdr" style="margin-top:14px"><h3>Уже в портфеле</h3></div><div class="card" style="padding:6px 14px">`+inv.map(a=>{
+    const v=toRUB(a.curTotal||0,a.currency||'RUB');const inBuy=rows.find(r=>r.p.ticker===a.ticker&&r.qty>0);
+    return`<div class="item" style="padding:9px 0"><div style="flex:1;min-width:0"><b>${a.ticker}</b> <span style="font-size:11px;color:var(--text3)">${(a.qty||0)} шт</span>
+      <div style="font-size:11px;color:var(--text3)">${fmt(a.curTotal||0,a.currency||'RUB')}${inBuy?' · есть в списке покупок':''}</div></div>
+      <span style="${pill}">${port>0?(v/port*100).toFixed(1):'—'}%</span></div>`;}).join('')+
+    `<div style="font-size:11px;color:var(--text3);padding:8px 0">Доля от портфеля (инвестиции + деньги на брокерском счёте): ${fmt(port,'RUB')}</div></div>`:'';
+  document.getElementById('mk-table').innerHTML='';
 }
 
 // ===== КОТИРОВКИ UZSE (собирает GitHub Actions в Supabase: quotes/uzse) =====
