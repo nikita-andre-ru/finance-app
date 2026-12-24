@@ -3454,7 +3454,7 @@ async function renderMarket(force){
     rEl.innerHTML=`<div style="background:var(--accent-bg);border:1px solid rgba(99,102,241,.25);border-radius:14px;padding:14px;margin-bottom:12px">
       <div style="font-weight:600;margin-bottom:6px">Обзор рынка <span style="font-weight:400;font-size:11px;color:var(--text3)">${rv.updated?new Date(rv.updated).toLocaleDateString('ru-RU'):''} · анализ Claude</span></div>
       <div style="font-size:13px;line-height:1.5;white-space:pre-wrap">${esc(rv.text)}</div></div>`;
-  }else rEl.innerHTML=`<div style="font-size:12px;color:var(--text3);margin-bottom:12px">Обзор от агента появится после первого анализа (14 и 28 числа).</div>`;
+  }else rEl.innerHTML=`<div style="font-size:12px;color:var(--text3);margin-bottom:12px">Обзор от агента появится после первого анализа (14 и 29 числа).</div>`;
   renderMarketPlan();
 }
 function renderMarketPlan(){
