@@ -424,6 +424,7 @@ body{background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSy
       <label>Резерв %<input id="mk-pr" type="number" value="10" oninput="renderMarketPlan()"></label>
       <label>Макс. на эмитента %<input id="mk-cap" type="number" value="20" oninput="renderMarketPlan()"></label>
       <label>Торг. дней из 30 ≥<input id="mk-liq" type="number" value="8" oninput="renderMarketPlan()"></label>
+      <label>Мин. доходность обл. %<input id="mk-miny" type="number" value="20" oninput="renderMarketPlan()"></label>
       <label>Наценка брокера %<input id="mk-fee" type="number" value="1" step="0.1" oninput="renderMarketPlan()"></label>
     </div>
   </div>
@@ -686,7 +687,7 @@ body{background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSy
       </div>
       <div style="display:flex;justify-content:space-between;align-items:center">
         <span style="color:var(--text2)">Версия:</span>
-        <span style="color:var(--text2)">1.14.0</span>
+        <span style="color:var(--text2)">1.15.0</span>
       </div>
     </div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">
@@ -3464,10 +3465,20 @@ function renderMarketPlan(){
   const okBase=m=>m.price>0&&m.days30>=liq&&m.flag!=='avoid';
   const stocks=all.filter(m=>m.kind==='STK'&&okBase(m));
   const bonds=all.filter(m=>m.kind==='BND'&&m.currency==='UZS'&&okBase(m)&&m.face>0&&m.coupon>0&&(m.status||'В обращении')==='В обращении');
-  ['avgVol'].forEach(k=>{_mkRank(stocks,k,false);_mkRank(bonds,k,false);});
-  _mkRank(stocks,'vola',true);_mkRank(stocks,'ret30',false);
-  stocks.forEach(m=>m.score=0.5*m.r_avgVol+0.3*m.r_vola+0.2*m.r_ret30+(m.flag==='watch'?-0.15:0)+(m.flag==='prefer'?0.2:0)+0.05);
-  bonds.forEach(m=>{m.yld=m.coupon/(m.price/m.face);m.score=0.6*m.r_avgVol+0.4*Math.min(1,m.yld/30)+(m.flag==='prefer'?0.2:0)+0.05;});
+  const sc=(_mk.review&&_mk.review.scores)||{};
+  const minY=g('mk-miny');
+  const yrs=m=>{const t=m.maturity?(new Date(m.maturity)-new Date())/31557600000:0;return t>0.05?t:null;};
+  bonds.forEach(m=>{const y=yrs(m);m.years=y;const c=m.coupon/100*m.face;
+    m.yld=y?(c+(m.face-m.price)/y)/((m.face+m.price)/2)*100:m.coupon/(m.price/m.face);});
+  const bondsOk=bonds.filter(m=>m.yld>=minY);
+  _mkRank(stocks,'avgVol',false);_mkRank(stocks,'ret30',false);_mkRank(bondsOk,'avgVol',false);_mkRank(bondsOk,'yld',false);
+  const haveSc=stocks.some(m=>sc[m.isin]);
+  stocks.forEach(m=>{const x=sc[m.isin]||{};m.g=x.g;m.dv=x.d;m.note=x.note;
+    m.score=haveSc?(0.4*(x.g==null?3:x.g)/10+0.4*(x.d==null?3:x.d)/10+0.1*m.r_avgVol+0.1*m.r_ret30):(0.7*m.r_avgVol+0.3*m.r_ret30);
+    m.score+=(m.flag==='watch'?-0.15:0)+(m.flag==='prefer'?0.15:0)+0.02;});
+  bondsOk.forEach(m=>{m.score=0.7*m.r_yld+0.3*m.r_avgVol+0.02;});
+  bonds.length=0;bondsOk.forEach(x=>bonds.push(x));
+  window._mkHaveSc=haveSc;
   const topS=stocks.sort((a,b)=>b.score-a.score).slice(0,6),topB=bonds.sort((a,b)=>b.score-a.score).slice(0,3);
   const tot=ps+pb+pr||1;
   const fS=amount*ps/tot,fB=amount*pb/tot,fR=amount*pr/tot,capAbs=amount*cap/100;
@@ -3492,9 +3503,9 @@ function renderMarketPlan(){
   }
   el.innerHTML=h;
   const tb=[...topS.map(m=>[m,'Акция']),...topB.map(m=>[m,'Облигация'])];
-  document.getElementById('mk-table').innerHTML=`<div style="font-weight:600;margin:4px 0 8px">Отобранные бумаги (ликвидные)</div>`+tb.map(([m,l])=>`<div style="font-size:12px;border-bottom:1px solid var(--border);padding:6px 0">
+  document.getElementById('mk-table').innerHTML=`<div style="font-weight:600;margin:4px 0 8px">Отобранные бумаги</div>${window._mkHaveSc?'':'<div style="font-size:11px;color:var(--text3);margin-bottom:6px">Оценок потенциала роста и дивидендов от агента пока нет — акции отобраны только по ликвидности и динамике.</div>'}`+tb.map(([m,l])=>`<div style="font-size:12px;border-bottom:1px solid var(--border);padding:6px 0">
     <b>${m.ticker||m.isin}</b> <span style="color:var(--text3)">${l} · оборот ${f0(m.avgVol/1e6)} млн/день · ${m.days30} дн. из 30 торговалось</span><br>
-    <span style="color:var(--text3)">30д ${m.ret30==null?'—':m.ret30.toFixed(1)+'%'} · 90д ${m.ret90==null?'—':m.ret90.toFixed(1)+'%'} · волатильность ${m.vola==null?'—':m.vola.toFixed(1)+'%/день'}${m.yld?' · доходн. ≈'+m.yld.toFixed(1)+'% (купон '+m.coupon+'%)':''}</span></div>`).join('');
+    <span style="color:var(--text3)">30д ${m.ret30==null?'—':m.ret30.toFixed(1)+'%'} · 90д ${m.ret90==null?'—':m.ret90.toFixed(1)+'%'} · волатильность ${m.vola==null?'—':m.vola.toFixed(1)+'%/день'}${m.yld?' · к погашению ≈'+m.yld.toFixed(1)+'% годовых (купон '+m.coupon+'%)':''}${m.g!=null?' · рост '+m.g+'/10, дивиденды '+m.dv+'/10':''}${m.note?'<br>'+m.note.replace(/</g,'&lt;'):''}</span></div>`).join('');
 }
 
 // ===== КОТИРОВКИ UZSE (собирает GitHub Actions в Supabase: quotes/uzse) =====
