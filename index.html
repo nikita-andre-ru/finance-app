@@ -418,16 +418,7 @@ body{background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSy
       <div class="fg" style="flex:1"><label class="fl">Пополнение, сум</label><input class="fi" id="mk-amount" type="number" inputmode="decimal" placeholder="300000" oninput="renderMarketPlan()"></div>
       <div class="fg" style="flex:1"><label class="fl">Остаток на брокерском</label><input class="fi" id="mk-carry" type="number" inputmode="decimal" oninput="_mkCarryTouched=true;renderMarketPlan()"></div>
     </div>
-    <div class="fg"><label class="fl" style="font-size:10px">Целевая доля облигаций % (остальное — акции)</label><input class="fi" id="mk-pb" type="number" value="30" oninput="renderMarketPlan()"></div>
-    <div style="display:flex;gap:8px">
-      <div class="fg" style="flex:1"><label class="fl" style="font-size:10px">Макс. на эмитента %</label><input class="fi" id="mk-cap" type="number" value="20" oninput="renderMarketPlan()"></div>
-      <div class="fg" style="flex:1"><label class="fl" style="font-size:10px">Торг. дней из 30 ≥</label><input class="fi" id="mk-liq" type="number" value="8" oninput="renderMarketPlan()"></div>
     </div>
-    <div style="display:flex;gap:8px">
-      <div class="fg" style="flex:1;margin-bottom:0"><label class="fl" style="font-size:10px">Доходность обл. от %</label><input class="fi" id="mk-miny" type="number" value="20" oninput="renderMarketPlan()"></div>
-      <div class="fg" style="flex:1;margin-bottom:0"><label class="fl" style="font-size:10px">Наценка брокера %</label><input class="fi" id="mk-fee" type="number" value="1" step="0.1" oninput="renderMarketPlan()"></div>
-    </div>
-  </div>
   <div id="mk-plan"></div>
   <div id="mk-have"></div>
   <div id="mk-table"></div>
@@ -688,7 +679,7 @@ body{background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSy
       </div>
       <div style="display:flex;justify-content:space-between;align-items:center">
         <span style="color:var(--text2)">Версия:</span>
-        <span style="color:var(--text2)">1.17.0</span>
+        <span style="color:var(--text2)">1.17.1</span>
       </div>
     </div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">
@@ -3464,14 +3455,14 @@ function renderMarketPlan(){
   const el=document.getElementById('mk-plan');
   if(!_mk.hist){el.innerHTML='<div class="card" style="color:var(--text3);font-size:13px">Нет данных. Запустите сбор истории (GitHub Actions: UZSE market history).</div>';return;}
   const g=id=>parseFloat(document.getElementById(id).value)||0;
-  const topup=g('mk-amount'),carry=g('mk-carry'),pb=g('mk-pb'),cap=g('mk-cap'),liq=g('mk-liq'),fee=g('mk-fee')/100;
+  const topup=g('mk-amount'),carry=g('mk-carry'),pb=30,cap=20,liq=8,fee=0.01;
   const amount=topup+carry;
   const all=mkMetrics();
   const okBase=m=>m.price>0&&m.days30>=liq&&m.flag!=='avoid';
   const stocks=all.filter(m=>m.kind==='STK'&&okBase(m));
   const bonds=all.filter(m=>m.kind==='BND'&&m.currency==='UZS'&&okBase(m)&&m.face>0&&m.coupon>0&&(m.status||'В обращении')==='В обращении');
   const sc=(_mk.review&&_mk.review.scores)||{};
-  const minY=g('mk-miny');
+  const minY=20;
   bonds.forEach(m=>{const t=m.maturity?(new Date(m.maturity)-new Date())/31557600000:0;const y=t>0.05?t:null;const c=m.coupon/100*m.face;
     m.yld=y?(c+(m.face-m.price)/y)/((m.face+m.price)/2)*100:m.coupon/(m.price/m.face);});
   const bondsOk=bonds.filter(m=>m.yld>=minY);
@@ -3527,8 +3518,12 @@ function renderMarketPlan(){
         <div><div style="color:var(--text3);font-size:10px">ЛИМИТ (закрытие ${fp(r.p.price)})</div><b>${fp(r.p.limit)}</b> <span style="color:var(--text3)">${((r.p.limit/r.p.price-1)*100).toFixed(1)}%</span></div>
         <div><div style="color:var(--text3);font-size:10px">КОЛ-ВО</div><b>${f0(r.qty)}</b></div>
         <div style="text-align:right"><div style="color:var(--text3);font-size:10px">СУММА (с ${(fee*100).toFixed(1)}%)</div><b>${f0(r.cost)}</b></div></div>
-      ${r.p.yld?`<div style="font-size:11px;color:var(--text3);margin-top:6px">Доходность к погашению ≈${r.p.yld.toFixed(1)}% годовых · купон ${r.p.coupon}%</div>`:''}
-      ${r.p.g!=null?`<div style="font-size:11px;color:var(--text3);margin-top:6px">Рост ${r.p.g}/10 · дивиденды ${r.p.dv}/10${r.p.note?' · '+r.p.note.replace(/</g,'&lt;'):''}</div>`:''}
+      <div style="font-size:11px;color:var(--text3);margin-top:8px;line-height:1.5;border-top:1px solid var(--border);padding-top:6px">
+        Оборот ${f0(r.p.avgVol/1e6)} млн сум/день · торговалось ${r.p.days30} из 30 дн.<br>
+        Цена: 30 дн. ${r.p.ret30==null?'—':(r.p.ret30>0?'+':'')+r.p.ret30.toFixed(1)+'%'} · 90 дн. ${r.p.ret90==null?'—':(r.p.ret90>0?'+':'')+r.p.ret90.toFixed(1)+'%'} · колебания ${r.p.vola==null?'—':r.p.vola.toFixed(1)+'%/день'}
+        ${r.p.yld?`<br>Доходность к погашению ≈${r.p.yld.toFixed(1)}% годовых · купон ${r.p.coupon}% · погашение ${r.p.maturity||'—'}`:''}
+        ${r.p.g!=null?`<br>Потенциал роста ${r.p.g}/10 · рост дивидендов ${r.p.dv}/10${r.p.note?' — '+r.p.note.replace(/</g,'&lt;'):''}`:''}
+      </div>
       ${r.p.flag==='watch'?'<div style="font-size:11px;color:#f59e0b;margin-top:4px">⚠ под наблюдением агента</div>':''}</div>`).join(''):'<div class="card" style="font-size:13px;color:var(--text3)">Подходящих бумаг не нашлось — смягчите фильтры.</div>';
     if(!topB.length)h+=`<div style="font-size:12px;color:var(--text3);margin:-2px 0 8px">Облигаций с доходностью от ${minY}% и достаточной ликвидностью сейчас нет — их доля отдана акциям.</div>`;
     const left=amount-spent;
