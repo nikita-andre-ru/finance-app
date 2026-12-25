@@ -679,7 +679,7 @@ body{background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSy
       </div>
       <div style="display:flex;justify-content:space-between;align-items:center">
         <span style="color:var(--text2)">Версия:</span>
-        <span style="color:var(--text2)">1.17.2</span>
+        <span style="color:var(--text2)">1.18.0</span>
       </div>
     </div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">
@@ -3379,8 +3379,24 @@ function invSummary(){
     (bad?'<br><b style="color:var(--red)">Продаж больше, чем куплено</b>':'');
 }
 // ===== АНАЛИЗ РЫНКА (данные: market/uzse_hist собирает GitHub Actions, market/review пишет агент Claude) =====
-let _mk={hist:null,review:null,loaded:false};let _mkCarryTouched=false;
-function _mkBrokerUZS(){return Math.max(0,Math.round((S.assets||[]).filter(a=>a.assetType==='broker').reduce((x,a)=>x+toUZS(calcBalance('asset:'+a.id),a.currency||'RUB'),0)));}
+let _mk={hist:null,review:null,loaded:false};let _mkCarryTouched=false,_mkBroker=null;
+function openMarketFor(id){_mkBroker=id;_mkCarryTouched=false;const pg=document.getElementById('page-market');if(pg&&pg.classList.contains('active'))renderMarket();else goPage('market');}
+function mkBuy(tk,qty,price){
+  const brs=(S.assets||[]).filter(a=>a.assetType==='broker');
+  const br=brs.find(a=>a.id===_mkBroker)||brs.find(a=>(a.currency||'RUB')==='UZS')||brs[0];
+  if(!br){alert('Нет брокерского счёта');return;}
+  openBuyModal(br.id,'buy');
+  const ex=(S.assets||[]).find(a=>a.assetType&&a.assetType.startsWith('invest')&&(a.ticker||'').toUpperCase()===tk.toUpperCase());
+  if(ex){buyFillPos(ex.id);}
+  else{const q=(_quotes.items||[]).find(i=>(i.ticker||'').toUpperCase()===tk.toUpperCase())||{};
+    document.getElementById('buy-pos').value='';document.getElementById('buy-new-fields').style.display='';
+    document.getElementById('buy-ticker').value=tk;document.getElementById('buy-name').value=q.name||tk;
+    document.getElementById('buy-kind').value=q.kind==='BND'?'invest_bond':'invest_stock';}
+  buyPosChange();
+  document.getElementById('buy-qty').value=qty;buyEdit('qty',String(qty));
+  document.getElementById('buy-price').value=price;buyEdit('price',String(price));
+}
+function _mkBrokerUZS(){return Math.max(0,Math.round((S.assets||[]).filter(a=>a.assetType==='broker'&&(!_mkBroker||a.id===_mkBroker)).reduce((x,a)=>x+toUZS(calcBalance('asset:'+a.id),a.currency||'RUB'),0)));}
 async function loadMarket(force){
   if(_mk.loaded&&!force)return _mk;
   try{
@@ -3524,7 +3540,8 @@ function renderMarketPlan(){
         ${r.p.yld?`<br>Доходность к погашению ≈${r.p.yld.toFixed(1)}% годовых · купон ${r.p.coupon}% · погашение ${r.p.maturity||'—'}`:''}
         ${r.p.g!=null?`<br>Потенциал роста ${r.p.g}/10 · рост дивидендов ${r.p.dv}/10${r.p.note?' — '+r.p.note.replace(/</g,'&lt;'):''}`:''}
       </div>
-      ${r.p.flag==='watch'?'<div style="font-size:11px;color:#f59e0b;margin-top:4px">⚠ под наблюдением агента</div>':''}</div>`).join(''):'<div class="card" style="font-size:13px;color:var(--text3)">Подходящих бумаг не нашлось — смягчите фильтры.</div>';
+      ${r.p.flag==='watch'?'<div style="font-size:11px;color:#f59e0b;margin-top:4px">⚠ под наблюдением агента</div>':''}
+      <button class="btn btn-sm" style="width:100%;margin-top:8px;background:rgba(16,185,129,.15);color:var(--green)" onclick="mkBuy('${(r.p.ticker||'').replace(/'/g,'')}',${r.qty},${r.p.limit})">🛒 Купить ${f0(r.qty)} шт по ${fp(r.p.limit)}</button></div>`).join(''):'<div class="card" style="font-size:13px;color:var(--text3)">Подходящих бумаг не нашлось — смягчите фильтры.</div>';
     if(!topB.length)h+=`<div style="font-size:12px;color:var(--text3);margin:-2px 0 8px">Облигаций с доходностью от ${minY}% и достаточной ликвидностью сейчас нет — их доля отдана акциям.</div>`;
     const left=amount-spent;
     h+=`<div class="card" style="padding:12px 14px"><div style="display:flex;justify-content:space-between;font-size:13px"><span style="color:var(--text2)">Куплено</span><b>${f0(spent)} сум · ${(spent/amount*100).toFixed(1)}%</b></div>
@@ -4055,6 +4072,7 @@ function renderAssets(){
         ${_portSum>0?`<span style="flex-shrink:0;box-sizing:border-box;width:56px;text-align:center;background:transparent;color:#c4b5fd;border:1px solid rgba(139,92,246,.45);border-radius:6px;padding:2px 0;font-size:12px;font-weight:400;margin-right:8px">${(Math.max(0,toRUB(bal,cur))/_portSum*100).toFixed(1)}%</span>`:''}
         <div class="iamt c-purple" style="min-width:124px;text-align:right">${fmt(bal,cur)}</div>
         <div class="ibtns" onclick="event.stopPropagation()">
+          <button class="ibtn" onclick="openMarketFor('${a.id}')" title="Анализ рынка">📈</button>
           <button class="ibtn" onclick="openAssetModal('${a.id}')" title="Редактировать">✏️</button>
           <button class="ibtn" onclick="delAsset('${a.id}')">🗑</button>
         </div>
@@ -8925,6 +8943,7 @@ function _fillDrawerHeader(){
       actEl.innerHTML=`
         <button class="btn btn-sm" style="flex:1;background:rgba(16,185,129,.15);color:var(--green)" onclick="closeDetailDrawer();openBuyModal('${id}','buy')">🛒 Купить</button>
         <button class="btn btn-sm" style="flex:1;background:rgba(248,113,113,.12);color:var(--red)" onclick="closeDetailDrawer();openBuyModal('${id}','sell')">💰 Продать</button>
+        <button class="btn btn-sm" style="flex:1;background:rgba(139,92,246,.15);color:#c4b5fd" onclick="closeDetailDrawer();openMarketFor('${id}')">📈 Анализ</button>
         <button class="btn btn-sm" style="flex:1;background:var(--bg3);color:var(--text2)" onclick="closeDetailDrawer();openAssetModal('${id}')">✏️ Изменить</button>`;
     } else {
     const total=calcBalance('asset:'+a.id);
