@@ -165,12 +165,12 @@ body{background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSy
   <button class="nb active" onclick="goPage('dashboard',this)">🏠 Главная</button>
   <button class="nb" onclick="goPage('accounts',this)">🏦 Счета</button>
   <button class="nb" onclick="goPage('assets',this)">💰 Активы</button>
-  <button class="nb" onclick="goPage('market',this)">📈 Рынок</button>
   <button class="nb" onclick="goPage('debts',this)">💳 Долги</button>
   <button class="nb" onclick="goPage('payments',this)">🔔 Платежи</button>
   <button class="nb" onclick="goPage('budget',this)">📒 Бюджет</button>
   <button class="nb" onclick="goPage('analytics',this)">📊 Аналитика</button>
   <button class="nb" onclick="goPage('forecast',this)">🔮 Прогноз</button>
+  <button class="nb" onclick="goPage('market',this)">📈 Рынок</button>
   <button class="nb" onclick="goPage('reconcile',this)">⚖️ Сверка</button>
   <button class="nb" onclick="goPage('settings',this)">⚙️ Настройки</button>
 </nav>
@@ -679,7 +679,7 @@ body{background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSy
       </div>
       <div style="display:flex;justify-content:space-between;align-items:center">
         <span style="color:var(--text2)">Версия:</span>
-        <span style="color:var(--text2)">1.17.1</span>
+        <span style="color:var(--text2)">1.17.2</span>
       </div>
     </div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">
@@ -1914,7 +1914,7 @@ function monthsBetween(a,b){
 }
 
 // ===== NAV =====
-const _PAGE_ORDER=['dashboard','accounts','assets','market','debts','payments','budget','analytics','forecast','reconcile','settings'];
+const _PAGE_ORDER=['dashboard','accounts','assets','debts','payments','budget','analytics','forecast','market','reconcile','settings'];
 let _pageAnimating=false;
 function goPage(name,btn,dir){
   const prev=document.querySelector('.page.active');
