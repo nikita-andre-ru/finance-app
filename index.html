@@ -681,7 +681,7 @@ body{background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSy
       </div>
       <div style="display:flex;justify-content:space-between;align-items:center">
         <span style="color:var(--text2)">Версия:</span>
-        <span style="color:var(--text2)">1.19.1</span>
+        <span style="color:var(--text2)">1.19.2</span>
       </div>
     </div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">
@@ -3811,6 +3811,29 @@ function buyRefresh(){
   el.innerHTML=`${sell?'Получите':'Потратите'}: <b>${fmtP2(total,cur)}</b> (лот ${fmtP2(t.qty*t.price,cur)} ${sell?'−':'+'} ${fmtP2(Math.abs(t.fee),cur)})<br>`+
     `Остаток на брокерском после: <b style="color:${after<0?'var(--red)':'var(--text1)'}">${fmtP2(after,cur)}</b>`;
 }
+// объединение бумаг с одинаковым тикером и валютой в одну позицию (сделки переносятся, дубль удаляется)
+let _tkMerged=false;
+async function mergeDupTickers(){
+  if(_tkMerged)return false;_tkMerged=true;
+  const inv=(S.assets||[]).filter(a=>a.assetType&&a.assetType.startsWith('invest')&&a.ticker);
+  const groups={};inv.forEach(a=>{const k=a.ticker.toUpperCase()+'|'+(a.currency||'RUB');(groups[k]=groups[k]||[]).push(a);});
+  let n=0;
+  for(const k of Object.keys(groups)){
+    const g=groups[k];if(g.length<2)continue;
+    const keep=g[0];
+    const tr=a=>{const t=[...(a.trades||[])];if(!t.length&&a.qty)t.push({id:_tid(),type:'buy',date:'',qty:a.qty,price:a.buy,pct:0,buy:a.buy,fee:0,accId:'',legacy:true});return t;};
+    let all=tr(keep);
+    for(const d of g.slice(1)){all=all.concat(tr(d));}
+    all.sort((x,y)=>(x.date||'').localeCompare(y.date||''));
+    keep.trades=all;
+    if(!keep.cur){const o=g.find(x=>x.cur);if(o)keep.cur=o.cur;}
+    syncInvestAsset(keep);
+    await save('assets',keep);
+    for(const d of g.slice(1)){await del('assets',d.id);}
+    n+=g.length-1;
+  }
+  return n>0;
+}
 async function saveBuy(){
   const b=S.assets.find(x=>x.id===_buyBrokerId);
   if(!b)return;
@@ -3824,7 +3847,8 @@ async function saveBuy(){
     const name=document.getElementById('buy-name').value.trim()||ticker;
     if(!name)return alert('Введите название или тикер бумаги');
     if(t.type==='sell')return alert('Выберите бумагу для продажи');
-    asset={name,ticker,assetType:document.getElementById('buy-kind').value,currency:cur,cur:t.price,trades:[]};
+    const same=ticker&&S.assets.find(x=>x.assetType&&x.assetType.startsWith('invest')&&(x.ticker||'').toUpperCase()===ticker&&(x.currency||'RUB')===cur);
+    asset=same||{name,ticker,assetType:document.getElementById('buy-kind').value,currency:cur,cur:t.price,trades:[]};
   }
   let trades=[...(asset.trades||[])];
   // позиция, созданная до появления сделок, превращается в «начальную» сделку
@@ -4089,6 +4113,7 @@ let _portSum=0; // сумма портфеля (RUB) для расчёта до�
 function renderAssets(){
   const el=document.getElementById('assets-list');
   if(!el)return;
+  if(!_tkMerged&&S.assets&&S.assets.length)mergeDupTickers().then(ch=>{if(ch){renderAssets();renderDashboard();}}).catch(e=>console.warn('merge',e));
   if(!S.assets||!S.assets.length){el.innerHTML='<div class="empty"><div class="empty-icon">💰</div><p>Добавьте активы</p></div>';return;}
   const typeL={deposit:'Депозит',savings:'Накопит. счёт',broker:'Брокерский счёт',invest_stock:'Акции',invest_bond:'Облигации',invest_etf:'ETF',invest_crypto:'Крипто',invest_other:'Инвестиции'};
   const typeI={deposit:'🏦',savings:'💰',broker:'💼',invest_stock:'📊',invest_bond:'📄',invest_etf:'🗂',invest_crypto:'₿',invest_other:'📈'};
