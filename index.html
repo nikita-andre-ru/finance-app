@@ -681,7 +681,7 @@ body{background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSy
       </div>
       <div style="display:flex;justify-content:space-between;align-items:center">
         <span style="color:var(--text2)">Версия:</span>
-        <span style="color:var(--text2)">1.19.3</span>
+        <span style="color:var(--text2)">1.19.4</span>
       </div>
     </div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">
@@ -3820,9 +3820,12 @@ function buyRefresh(){
     `Остаток на брокерском после: <b style="color:${after<0?'var(--red)':'var(--text1)'}">${fmtP2(after,cur)}</b>`;
 }
 // объединение бумаг с одинаковым тикером и валютой в одну позицию (сделки переносятся, дубль удаляется)
+function _hasDupTickers(){const seen={};return (S.assets||[]).some(a=>{if(!(a.assetType&&a.assetType.startsWith('invest')&&a.ticker))return false;const k=a.ticker.toUpperCase()+'|'+(a.currency||'RUB');if(seen[k])return true;seen[k]=1;return false;});}
 let _tkMerged=false;
 async function mergeDupTickers(){
-  if(_tkMerged)return false;_tkMerged=true;
+  if(_tkMerged)return false;_tkMerged=true;try{return await _mergeDupTickers();}finally{_tkMerged=false;}
+}
+async function _mergeDupTickers(){
   const inv=(S.assets||[]).filter(a=>a.assetType&&a.assetType.startsWith('invest')&&a.ticker);
   const groups={};inv.forEach(a=>{const k=a.ticker.toUpperCase()+'|'+(a.currency||'RUB');(groups[k]=groups[k]||[]).push(a);});
   let n=0;
@@ -4121,7 +4124,7 @@ let _portSum=0; // сумма портфеля (RUB) для расчёта до�
 function renderAssets(){
   const el=document.getElementById('assets-list');
   if(!el)return;
-  if(!_tkMerged&&S.assets&&S.assets.length)mergeDupTickers().then(ch=>{if(ch){renderAssets();renderDashboard();}}).catch(e=>console.warn('merge',e));
+  if(!_tkMerged&&S.assets&&S.assets.length&&_hasDupTickers())mergeDupTickers().then(ch=>{if(ch){renderAssets();renderDashboard();}}).catch(e=>console.warn('merge',e));
   if(!S.assets||!S.assets.length){el.innerHTML='<div class="empty"><div class="empty-icon">💰</div><p>Добавьте активы</p></div>';return;}
   const typeL={deposit:'Депозит',savings:'Накопит. счёт',broker:'Брокерский счёт',invest_stock:'Акции',invest_bond:'Облигации',invest_etf:'ETF',invest_crypto:'Крипто',invest_other:'Инвестиции'};
   const typeI={deposit:'🏦',savings:'💰',broker:'💼',invest_stock:'📊',invest_bond:'📄',invest_etf:'🗂',invest_crypto:'₿',invest_other:'📈'};
