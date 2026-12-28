@@ -681,7 +681,7 @@ body{background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSy
       </div>
       <div style="display:flex;justify-content:space-between;align-items:center">
         <span style="color:var(--text2)">Версия:</span>
-        <span style="color:var(--text2)">1.19.2</span>
+        <span style="color:var(--text2)">1.19.3</span>
       </div>
     </div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">
@@ -3308,7 +3308,15 @@ function trType(i,v){
   if(+t.price>0)t.buy=_effPrice(t);
   renderInvTrades();
 }
-function addInvTrade(){_invTrades.push(_newTrade());renderInvTrades();}
+function addInvTrade(){
+  const t=_newTrade();
+  // по умолчанию сделка списывает деньги с брокерского счёта (как в окне покупки), а не «не менять остаток»
+  const cur=document.getElementById('ast-inv-currency')?.value||'RUB';
+  const last=[..._invTrades].reverse().find(x=>x.accId);
+  const br=(S.assets||[]).filter(a=>a.assetType==='broker'&&(a.currency||'RUB')===cur);
+  t.accId=last?last.accId:(br[0]?'asset:'+br[0].id:'');
+  _invTrades.push(t);renderInvTrades();
+}
 function removeInvTrade(i){_invTrades.splice(i,1);renderInvTrades();}
 function invTradesValid(list){
   const sorted=list.map((t,i)=>({t,i})).sort((a,b)=>((a.t.date||'')<(b.t.date||'')?-1:(a.t.date||'')>(b.t.date||'')?1:a.i-b.i)).map(x=>x.t);
