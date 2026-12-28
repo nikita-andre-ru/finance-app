@@ -681,7 +681,7 @@ body{background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSy
       </div>
       <div style="display:flex;justify-content:space-between;align-items:center">
         <span style="color:var(--text2)">Версия:</span>
-        <span style="color:var(--text2)">1.19.0</span>
+        <span style="color:var(--text2)">1.19.1</span>
       </div>
     </div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">
@@ -7338,6 +7338,22 @@ function renderForecast(){
       sm++;if(sm>11){sm=0;sy++;}
     }
   });
+  // 2б. Займы у людей со сроком возврата и долг по кредитным картам (льготный срок) — как на главной
+  (S.loans||[]).forEach(l=>{
+    if(!l.due||!(l.amount>0))return;
+    const d=String(l.due).slice(0,10);
+    const over=d<lowStr;
+    const ds=over?lowStr:d;
+    if(ds>=lowStr&&ds<=targetStr)events.push({name:'Долг: '+l.name+(over?' (просрочен)':''),type:'expense',amount:l.amount,currency:l.currency||'UZS',date:ds,_src:'loan',_icon:'🤝'});
+  });
+  (S.creditCards||[]).forEach(cc=>{
+    if(!(cc.debt>0))return;
+    let bd=new Date(realToday.getFullYear(),realToday.getMonth(),cc.billingDay||1);
+    if(bd>realToday)bd.setMonth(bd.getMonth()-1);
+    const gd=new Date(bd);gd.setDate(gd.getDate()+(cc.grace||55));
+    const g=_ymd(gd),over=g<lowStr,ds=over?lowStr:g;
+    if(ds>=lowStr&&ds<=targetStr)events.push({name:'Карта: '+cc.name+(over?' (просрочен)':''),type:'expense',amount:cc.debt,currency:cc.currency||'RUB',date:ds,_src:'card',_icon:'💳'});
+  });
   // 3. Плановые доходы (зарплаты из плана)
   // уже включены в getPlannedEventsForMonth выше
   // Сортируем по дате
@@ -7404,7 +7420,7 @@ function renderForecast(){
               <span style="font-size:14px">${icon}</span>
               <div>
                 <div style="font-size:13px">${e.name||'—'}</div>
-                <div style="font-size:11px;color:var(--text3)">${e._src==='credit'?'Кредит':'Плановая'}${e._netted?' · план '+fmt(e._origAmt,e.currency||'RUB')+', уже оплачено (по названию) ≈'+fmt(e._netted,'RUB'):''}</div>
+                <div style="font-size:11px;color:var(--text3)">${e._src==='credit'?'Кредит':e._src==='loan'?'Займ':e._src==='card'?'Кредитная карта':'Плановая'}${e._netted?' · план '+fmt(e._origAmt,e.currency||'RUB')+', уже оплачено (по названию) ≈'+fmt(e._netted,'RUB'):''}</div>
               </div>
             </div>
             <span style="font-size:13px;font-weight:600;color:${isInc?'var(--green)':'var(--red)'}">${isInc?'+':'−'}${fmt(Math.round(amtRUB),'RUB')}</span>
