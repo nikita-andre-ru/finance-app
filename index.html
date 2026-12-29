@@ -5,27 +5,55 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- PWA -->
 <link rel="manifest" href="manifest.json">
-<meta name="theme-color" content="#08080f">
+<meta name="theme-color" content="#f3f3f1" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#121212" media="(prefers-color-scheme: dark)">
+<script>try{var _t=localStorage.getItem("theme");if(_t==="light"||_t==="dark")document.documentElement.dataset.theme=_t}catch(e){}</script>
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="Финансы">
 <title>Мои финансы</title>
 <style>
 :root{
-  --bg:#08080f;--bg2:#111118;--bg3:#1a1a26;--bg4:#22222e;
-  --border:#2a2a3a;--border2:#333345;
-  --text:#eeeef5;--text2:#8888a8;--text3:#55556a;
-  --green:#34d399;--green-bg:rgba(52,211,153,.1);--green-border:rgba(52,211,153,.2);
-  --red:#f87171;--red-bg:rgba(248,113,113,.1);--red-border:rgba(248,113,113,.2);
-  --blue:#60a5fa;--blue-bg:rgba(96,165,250,.1);--blue-border:rgba(96,165,250,.2);
-  --yellow:#fbbf24;--yellow-bg:rgba(251,191,36,.1);--yellow-border:rgba(251,191,36,.2);--orange:#f97316;--orange-bg:rgba(249,115,22,.1);--orange-border:rgba(249,115,22,.25);
-  --purple:#a78bfa;--purple-bg:rgba(167,139,250,.1);--purple-border:rgba(167,139,250,.2);
-  --accent:#6366f1;--accent2:#818cf8;--accent-bg:rgba(99,102,241,.15);--accent-glow:rgba(99,102,241,.4);
-  --r:14px;--r2:10px;
+  --bg:#f3f3f1;--bg2:#ffffff;--bg3:#f1f1ef;--bg4:#e7e7e4;
+  --border:rgba(0,0,0,.09);--border2:rgba(0,0,0,.16);
+  --text:#1b1b1b;--text2:#5c5c5c;--text3:#8c8c8c;
+  --green:#12805c;--green-bg:rgba(18,128,92,.1);--green-border:rgba(18,128,92,.22);
+  --red:#c0392b;--red-bg:rgba(192,57,43,.09);--red-border:rgba(192,57,43,.22);
+  --blue:#1d62c9;--blue-bg:rgba(29,98,201,.09);--blue-border:rgba(29,98,201,.22);
+  --yellow:#9a6200;--yellow-bg:rgba(200,140,0,.12);--yellow-border:rgba(200,140,0,.28);--orange:#c2570c;--orange-bg:rgba(194,87,12,.1);--orange-border:rgba(194,87,12,.25);
+  --purple:#6b4fc7;--purple-bg:rgba(107,79,199,.09);--purple-border:rgba(107,79,199,.22);
+  --accent:#2563eb;--accent2:#2563eb;--accent-bg:rgba(37,99,235,.1);--accent-glow:rgba(37,99,235,.25);
+  --fill:#1b1b1b;--on-fill:#ffffff;
+  --r:12px;--r2:10px;
+  color-scheme:light dark;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme=light]){
+  --bg:#121212;--bg2:#1c1c1c;--bg3:#262626;--bg4:#303030;
+  --border:rgba(255,255,255,.09);--border2:rgba(255,255,255,.16);
+  --text:#ececec;--text2:#a3a3a3;--text3:#737373;
+  --green:#4ade9b;--green-bg:rgba(74,222,155,.1);--green-border:rgba(74,222,155,.22);
+  --red:#ff8a80;--red-bg:rgba(255,138,128,.1);--red-border:rgba(255,138,128,.22);
+  --blue:#6fa8ff;--blue-bg:rgba(111,168,255,.1);--blue-border:rgba(111,168,255,.22);
+  --yellow:#f5c451;--yellow-bg:rgba(245,196,81,.1);--yellow-border:rgba(245,196,81,.24);--orange:#fb923c;--orange-bg:rgba(251,146,60,.1);--orange-border:rgba(251,146,60,.25);
+  --purple:#b39dfa;--purple-bg:rgba(179,157,250,.1);--purple-border:rgba(179,157,250,.22);
+  --accent:#4f7fe8;--accent2:#8fb0ff;--accent-bg:rgba(79,127,232,.16);--accent-glow:rgba(79,127,232,.3);
+  --fill:#ececec;--on-fill:#141414;
+}}
+:root[data-theme=dark]{
+  --bg:#121212;--bg2:#1c1c1c;--bg3:#262626;--bg4:#303030;
+  --border:rgba(255,255,255,.09);--border2:rgba(255,255,255,.16);
+  --text:#ececec;--text2:#a3a3a3;--text3:#737373;
+  --green:#4ade9b;--green-bg:rgba(74,222,155,.1);--green-border:rgba(74,222,155,.22);
+  --red:#ff8a80;--red-bg:rgba(255,138,128,.1);--red-border:rgba(255,138,128,.22);
+  --blue:#6fa8ff;--blue-bg:rgba(111,168,255,.1);--blue-border:rgba(111,168,255,.22);
+  --yellow:#f5c451;--yellow-bg:rgba(245,196,81,.1);--yellow-border:rgba(245,196,81,.24);--orange:#fb923c;--orange-bg:rgba(251,146,60,.1);--orange-border:rgba(251,146,60,.25);
+  --purple:#b39dfa;--purple-bg:rgba(179,157,250,.1);--purple-border:rgba(179,157,250,.22);
+  --accent:#4f7fe8;--accent2:#8fb0ff;--accent-bg:rgba(79,127,232,.16);--accent-glow:rgba(79,127,232,.3);
+  --fill:#ececec;--on-fill:#141414;
 }
 *{box-sizing:border-box;margin:0;padding:0;}
 body{background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,'Segoe UI','Inter',sans-serif;min-height:100vh;padding-bottom:80px;-webkit-font-smoothing:antialiased;}
-.nav{display:flex;background:rgba(17,17,24,.97);border-bottom:1px solid var(--border);overflow-x:auto;scrollbar-width:none;position:sticky;top:0;z-index:100;backdrop-filter:blur(12px);}
+.nav{display:flex;background:var(--bg2);border-bottom:1px solid var(--border);overflow-x:auto;scrollbar-width:none;position:sticky;top:0;z-index:100;backdrop-filter:blur(12px);}
 .nav::-webkit-scrollbar{display:none;}
 .nb{flex:0 0 auto;padding:15px 16px;font-size:13px;font-weight:500;color:var(--text2);border:none;background:none;cursor:pointer;white-space:nowrap;border-bottom:2px solid transparent;transition:color .2s;}
 .nb:hover{color:var(--text);}
@@ -140,7 +168,7 @@ body{background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSy
 .mcard{background:var(--bg3);border:1px solid var(--border);border-radius:11px;padding:14px;margin-bottom:9px;}
 .mcard-title{font-weight:600;font-size:14px;margin-bottom:5px;}
 .mcard-desc{font-size:12px;color:var(--text2);line-height:1.5;}
-.rate-badge{position:fixed;top:54px;right:12px;z-index:99;background:rgba(26,26,38,.92);border:1px solid var(--border2);border-radius:9px;padding:5px 10px;font-size:11px;color:var(--text2);display:flex;gap:5px;align-items:center;backdrop-filter:blur(8px);cursor:pointer;}
+.rate-badge{position:fixed;top:54px;right:12px;z-index:99;background:var(--bg2);border:1px solid var(--border2);border-radius:9px;padding:5px 10px;font-size:11px;color:var(--text2);display:flex;gap:5px;align-items:center;backdrop-filter:blur(8px);cursor:pointer;}
 .rate-badge span{color:var(--yellow);font-weight:700;}
 .rate-edit{background:var(--bg3);border:1px solid var(--accent);border-radius:6px;padding:3px 6px;color:var(--text);font-size:12px;width:56px;outline:none;text-align:center;}
 .at-badge{font-size:10px;padding:2px 7px;border-radius:6px;background:var(--bg4);color:var(--text2);margin-left:4px;border:1px solid var(--border);}
@@ -162,23 +190,25 @@ body{background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSy
 .nav{display:none!important}
 :root{--chrome-h:48px}
 body:not([data-pg=dashboard]) .rate-badge,body:not([data-pg=dashboard]) #sync-status{display:none!important}
-.rate-badge{top:calc(var(--chrome-h) + 6px)!important}
-#sync-status{top:calc(var(--chrome-h) + 6px)!important}
+.rate-badge,#sync-status{position:static!important;margin:8px 16px 0!important;max-width:720px;display:flex}
+@media(min-width:760px){.rate-badge,#sync-status{margin:8px auto 0!important}}
+.rate-badge #rate-txt{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1;min-width:0}
 #rate-editor{top:calc(var(--chrome-h) + 36px)!important}
 .fab{display:none!important}
 body{padding-bottom:96px}
-#topbar{position:sticky;top:0;z-index:100;height:48px;display:flex;align-items:center;justify-content:space-between;padding:0 14px;background:rgba(17,17,24,.97);border-bottom:1px solid var(--border);backdrop-filter:blur(12px)}
+#topbar{position:sticky;top:0;z-index:100;height:48px;display:flex;align-items:center;justify-content:space-between;padding:0 14px;background:var(--bg2);border-bottom:1px solid var(--border);backdrop-filter:blur(12px)}
 #topbar .tb-title{font-size:16px;font-weight:600}
 #topbar .tb-btn{width:40px;height:40px;border:none;background:none;color:var(--text2);font-size:20px;cursor:pointer;border-radius:10px}
 #topbar .tb-btn.on{color:var(--accent2);background:var(--accent-bg)}
-#subnav{position:sticky;top:48px;z-index:99;display:none;gap:8px;overflow-x:auto;scrollbar-width:none;padding:8px 14px;background:rgba(17,17,24,.97);border-bottom:1px solid var(--border)}
+#subnav{position:sticky;top:48px;z-index:99;display:none;gap:8px;overflow-x:auto;scrollbar-width:none;padding:8px 14px;background:var(--bg2);border-bottom:1px solid var(--border)}
 #subnav::-webkit-scrollbar{display:none}
 #subnav.show{display:flex}
 #subnav .chip{flex:0 0 auto;min-height:36px;padding:0 16px;border-radius:18px;border:none;background:var(--bg3);color:var(--text2);font-size:13px;font-weight:500;cursor:pointer;white-space:nowrap}
 #subnav .chip.on{background:var(--accent);color:#fff}
-#bnav{position:fixed;left:0;right:0;bottom:0;z-index:140;display:grid;grid-template-columns:repeat(5,1fr);align-items:end;background:rgba(17,17,24,.98);border-top:1px solid var(--border);padding:6px 4px calc(8px + env(safe-area-inset-bottom));backdrop-filter:blur(12px)}
+#bnav{position:fixed;left:0;right:0;bottom:0;z-index:140;display:grid;grid-template-columns:repeat(5,1fr);align-items:end;background:var(--bg2);border-top:1px solid var(--border);padding:6px 4px calc(8px + env(safe-area-inset-bottom));backdrop-filter:blur(12px)}
 #bnav .bn{border:none;background:none;color:var(--text3);font-size:11px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:2px;min-height:46px;justify-content:center}
-#bnav .bn .ic{font-size:21px;line-height:1}
+#bnav .bn .bi{display:block;font-size:24px;line-height:1}
+#bnav .bn .bi .ic{width:24px;height:24px;vertical-align:baseline}
 #bnav .bn.on{color:var(--accent2)}
 #bnav .bn-plus{width:54px;height:54px;border-radius:50%;margin:-26px auto 0;border:4px solid var(--bg);background:linear-gradient(135deg,var(--accent),#8b5cf6);color:#fff;font-size:28px;cursor:pointer;display:flex;align-items:center;justify-content:center;box-shadow:0 4px 20px var(--accent-glow)}
 #add-sheet-bg{display:none;position:fixed;inset:0;z-index:300;background:rgba(0,0,0,.55)}
@@ -190,9 +220,61 @@ body{padding-bottom:96px}
 #add-sheet .as-btn{border:none;border-radius:14px;padding:14px 8px;min-height:68px;font-size:14px;font-weight:500;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:4px}
 #add-sheet .as-btn span{font-size:22px}
 #add-sheet .as-wide{grid-column:1/3;flex-direction:row;justify-content:center;gap:10px;min-height:52px;background:var(--bg3);color:var(--text)}
+
+/* ===== v1.22 плоский стиль, иконки, главная ===== */
+.ic{width:1.15em;height:1.15em;vertical-align:-.2em;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex-shrink:0}
+.dot{display:inline-block;width:.6em;height:.6em;border-radius:50%;vertical-align:.05em}
+.card{border-radius:12px;padding:14px;box-shadow:none}
+.card::before,.stat::before{display:none!important}
+.card-title{font-size:14px;font-weight:600;color:var(--text);text-transform:none;letter-spacing:0;margin-bottom:12px}
+.stat{border-radius:10px;border-color:transparent}
+.btn{background:var(--accent);box-shadow:none;border-radius:10px;font-weight:500}
+.btn-ghost,.btn-red{box-shadow:none}
+.qbtn,.fab-main{background:var(--accent);box-shadow:none}
+.tabs{border-radius:12px;border-color:transparent}
+.tab.active{box-shadow:none}
+.mbg,.modal-backdrop,.confirm-bg{backdrop-filter:none;background:rgba(0,0,0,.45)}
+.modal,.confirm-box{box-shadow:none}
+.fl{text-transform:none;font-weight:500;letter-spacing:0}
+.rate-badge,#sync-status{backdrop-filter:none!important}
+[style*="linear-gradient"]{background:var(--bg2)!important;border-color:var(--border)!important}
+.item,.txrow{border-bottom-color:var(--border)}
+.ibtn{min-height:34px;min-width:34px}
+#topbar,#bnav{backdrop-filter:none!important}
+#bnav .bn-plus{background:var(--fill)!important;color:var(--on-fill);box-shadow:none}
+#subnav .chip.on{background:var(--fill);color:var(--on-fill)}
+#subnav,#topbar{background:var(--bg2)!important}
+#topbar .tb-btn{font-size:22px}
+#add-sheet-bg{backdrop-filter:none}
+#add-sheet .as-btn span{font-size:22px}
+.hcard{background:var(--bg2);border:1px solid var(--border);border-radius:12px;padding:14px;margin-bottom:12px}
+.h-cap{font-size:12px;color:var(--text2)}
+.h-top{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.h-big{font-size:32px;font-weight:600;letter-spacing:-.5px;line-height:1.2;margin:4px 0 2px}
+.h-sub{font-size:12px;color:var(--text2)}
+.h-end{display:flex;justify-content:space-between;align-items:baseline;margin-top:12px;padding-top:10px;border-top:1px solid var(--border);font-size:12px;color:var(--text2)}
+.h-end b{font-size:15px;font-weight:600}
+.h-break{margin-top:10px;padding-top:8px;border-top:1px solid var(--border);font-size:13px}
+.h-break div{display:flex;justify-content:space-between;padding:4px 0}
+.h-break small{display:block;color:var(--text3);font-size:11px;margin-top:4px}
+.h-sec{display:flex;justify-content:space-between;align-items:baseline;margin:4px 4px 8px;font-size:14px;font-weight:600}
+.h-sec a{font-size:13px;font-weight:400;color:var(--accent2);cursor:pointer}
+.h-row{display:flex;align-items:center;gap:12px;padding:11px 0;border-bottom:1px solid var(--border);min-height:56px}
+.h-row:first-child{padding-top:0}.h-row:last-child{border-bottom:none;padding-bottom:0}
+.h-ic{width:36px;height:36px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:18px;flex:0 0 auto}
+.h-mid{flex:1;min-width:0}
+.h-name{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.h-note{font-size:12px;color:var(--text2)}
+.h-amt{font-size:14px;font-weight:600;white-space:nowrap}
+.seg{display:inline-flex;background:var(--bg3);border-radius:16px;padding:2px}
+.seg button{border:none;background:none;color:var(--text2);font-size:13px;padding:5px 12px;border-radius:14px;min-height:30px;cursor:pointer}
+.seg button.on{background:var(--fill);color:var(--on-fill)}
+.theme-chip{flex:1;min-height:40px;border:1px solid var(--border2);background:var(--bg3);color:var(--text2);border-radius:10px;font-size:13px;cursor:pointer}
+.theme-chip.on{background:var(--fill);color:var(--on-fill);border-color:var(--fill)}
 </style>
 </head>
 <body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><symbol id="i-pencil" viewBox="0 0 24 24"><path d="M4 20h4l10.5 -10.5a2.828 2.828 0 1 0 -4 -4l-10.5 10.5v4" /> <path d="M13.5 6.5l4 4" /></symbol><symbol id="i-credit-card" viewBox="0 0 24 24"><path d="M3 8a3 3 0 0 1 3 -3h12a3 3 0 0 1 3 3v8a3 3 0 0 1 -3 3h-12a3 3 0 0 1 -3 -3l0 -8" /> <path d="M3 10l18 0" /> <path d="M7 15l.01 0" /> <path d="M11 15l2 0" /></symbol><symbol id="i-circle-check" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0" /> <path d="M9 12l2 2l4 -4" /></symbol><symbol id="i-building-bank" viewBox="0 0 24 24"><path d="M3 21l18 0" /> <path d="M3 10l18 0" /> <path d="M5 6l7 -3l7 3" /> <path d="M4 10l0 11" /> <path d="M20 10l0 11" /> <path d="M8 14l0 3" /> <path d="M12 14l0 3" /> <path d="M16 14l0 3" /></symbol><symbol id="i-chart-line" viewBox="0 0 24 24"><path d="M4 19l16 0" /> <path d="M4 15l4 -6l4 2l4 -5l4 4" /></symbol><symbol id="i-alert-triangle" viewBox="0 0 24 24"><path d="M12 9v4" /> <path d="M10.363 3.591l-8.106 13.534a1.914 1.914 0 0 0 1.636 2.871h16.214a1.914 1.914 0 0 0 1.636 -2.87l-8.106 -13.536a1.914 1.914 0 0 0 -3.274 0" /> <path d="M12 16h.01" /></symbol><symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7l16 0" /> <path d="M10 11l0 6" /> <path d="M14 11l0 6" /> <path d="M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2 -2l1 -12" /> <path d="M9 7v-3a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v3" /></symbol><symbol id="i-coins" viewBox="0 0 24 24"><path d="M9 14c0 1.657 2.686 3 6 3s6 -1.343 6 -3s-2.686 -3 -6 -3s-6 1.343 -6 3" /> <path d="M9 14v4c0 1.656 2.686 3 6 3s6 -1.344 6 -3v-4" /> <path d="M3 6c0 1.072 1.144 2.062 3 2.598s4.144 .536 6 0c1.856 -.536 3 -1.526 3 -2.598c0 -1.072 -1.144 -2.062 -3 -2.598s-4.144 -.536 -6 0c-1.856 .536 -3 1.526 -3 2.598" /> <path d="M3 6v10c0 .888 .772 1.45 2 2" /> <path d="M3 11c0 .888 .772 1.45 2 2" /></symbol><symbol id="i-chart-bar" viewBox="0 0 24 24"><path d="M3 13a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v6a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -6" /> <path d="M15 9a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v10a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -10" /> <path d="M9 5a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v14a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -14" /> <path d="M4 20h14" /></symbol><symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 11a8.1 8.1 0 0 0 -15.5 -2m-.5 -4v4h4" /> <path d="M4 13a8.1 8.1 0 0 0 15.5 2m.5 4v-4h-4" /></symbol><symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13 3l0 7l6 0l-8 11l0 -7l-6 0l8 -11" /></symbol><symbol id="i-hourglass" viewBox="0 0 24 24"><path d="M6.5 7h11" /> <path d="M6.5 17h11" /> <path d="M6 20v-2a6 6 0 1 1 12 0v2a1 1 0 0 1 -1 1h-10a1 1 0 0 1 -1 -1" /> <path d="M6 4v2a6 6 0 1 0 12 0v-2a1 1 0 0 0 -1 -1h-10a1 1 0 0 0 -1 1" /></symbol><symbol id="i-help-circle" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0" /> <path d="M12 16v.01" /> <path d="M12 13a2 2 0 0 0 .914 -3.782a1.98 1.98 0 0 0 -2.414 .483" /></symbol><symbol id="i-package" viewBox="0 0 24 24"><path d="M12 3l8 4.5l0 9l-8 4.5l-8 -4.5l0 -9l8 -4.5" /> <path d="M12 12l8 -4.5" /> <path d="M12 12l0 9" /> <path d="M12 12l-8 -4.5" /> <path d="M16 5.25l-8 4.5" /></symbol><symbol id="i-calendar" viewBox="0 0 24 24"><path d="M4 7a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2v-12" /> <path d="M16 3v4" /> <path d="M8 3v4" /> <path d="M4 11h16" /></symbol><symbol id="i-heart-handshake" viewBox="0 0 24 24"><path d="M19.5 12.572l-7.5 7.428l-7.5 -7.428a5 5 0 1 1 7.5 -6.566a5 5 0 1 1 7.5 6.572" /> <path d="M12 6l-3.293 3.293a1 1 0 0 0 0 1.414l.543 .543c.69 .69 1.81 .69 2.5 0l1 -1a3.182 3.182 0 0 1 4.5 0l2.25 2.25" /> <path d="M12.5 15.5l2 2" /> <path d="M15 13l2 2" /></symbol><symbol id="i-circle-x" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0" /> <path d="M10 10l4 4m0 -4l-4 4" /></symbol><symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6l-12 12" /> <path d="M6 6l12 12" /></symbol><symbol id="i-cash" viewBox="0 0 24 24"><path d="M7 15h-3a1 1 0 0 1 -1 -1v-8a1 1 0 0 1 1 -1h12a1 1 0 0 1 1 1v3" /> <path d="M7 10a1 1 0 0 1 1 -1h12a1 1 0 0 1 1 1v8a1 1 0 0 1 -1 1h-12a1 1 0 0 1 -1 -1l0 -8" /> <path d="M12 14a2 2 0 1 0 4 0a2 2 0 0 0 -4 0" /></symbol><symbol id="i-heart" viewBox="0 0 24 24"><path d="M19.5 12.572l-7.5 7.428l-7.5 -7.428a5 5 0 1 1 7.5 -6.566a5 5 0 1 1 7.5 6.572" /></symbol><symbol id="i-home" viewBox="0 0 24 24"><path d="M5 12l-2 0l9 -9l9 9l-2 0" /> <path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2 -2v-7" /> <path d="M9 21v-6a2 2 0 0 1 2 -2h2a2 2 0 0 1 2 2v6" /></symbol><symbol id="i-shopping-cart" viewBox="0 0 24 24"><path d="M4 19a2 2 0 1 0 4 0a2 2 0 1 0 -4 0" /> <path d="M15 19a2 2 0 1 0 4 0a2 2 0 1 0 -4 0" /> <path d="M17 17h-11v-14h-2" /> <path d="M6 5l14 1l-1 7h-13" /></symbol><symbol id="i-arrows-left-right" viewBox="0 0 24 24"><path d="M21 17l-18 0" /> <path d="M6 10l-3 -3l3 -3" /> <path d="M3 7l18 0" /> <path d="M18 20l3 -3l-3 -3" /></symbol><symbol id="i-briefcase" viewBox="0 0 24 24"><path d="M3 9a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v9a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2l0 -9" /> <path d="M8 7v-2a2 2 0 0 1 2 -2h4a2 2 0 0 1 2 2v2" /> <path d="M12 12l0 .01" /> <path d="M3 13a20 20 0 0 0 18 0" /></symbol><symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12l5 5l10 -10" /></symbol><symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5l0 14" /> <path d="M5 12l14 0" /></symbol><symbol id="i-arrows-exchange" viewBox="0 0 24 24"><path d="M7 10h14l-4 -4" /> <path d="M17 14h-14l4 4" /></symbol><symbol id="i-player-play" viewBox="0 0 24 24"><path d="M7 4v16l13 -8l-13 -8" /></symbol><symbol id="i-clipboard-list" viewBox="0 0 24 24"><path d="M9 5h-2a2 2 0 0 0 -2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2 -2v-12a2 2 0 0 0 -2 -2h-2" /> <path d="M9 5a2 2 0 0 1 2 -2h2a2 2 0 0 1 2 2a2 2 0 0 1 -2 2h-2a2 2 0 0 1 -2 -2" /> <path d="M9 12l.01 0" /> <path d="M13 12l2 0" /> <path d="M9 16l.01 0" /> <path d="M13 16l2 0" /></symbol><symbol id="i-file-text" viewBox="0 0 24 24"><path d="M14 3v4a1 1 0 0 0 1 1h4" /> <path d="M17 21h-10a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2h7l5 5v11a2 2 0 0 1 -2 2" /> <path d="M9 9l1 0" /> <path d="M9 13l6 0" /> <path d="M9 17l6 0" /></symbol><symbol id="i-bulb" viewBox="0 0 24 24"><path d="M3 12h1m8 -9v1m8 8h1m-15.4 -6.4l.7 .7m12.1 -.7l-.7 .7" /> <path d="M9 16a5 5 0 1 1 6 0a3.5 3.5 0 0 0 -1 3a2 2 0 0 1 -4 0a3.5 3.5 0 0 0 -1 -3" /> <path d="M9.7 17l4.6 0" /></symbol><symbol id="i-chevron-left" viewBox="0 0 24 24"><path d="M15 6l-6 6l6 6" /></symbol><symbol id="i-chevron-right" viewBox="0 0 24 24"><path d="M9 6l6 6l-6 6" /></symbol><symbol id="i-snowflake" viewBox="0 0 24 24"><path d="M10 4l2 1l2 -1" /> <path d="M12 2v6.5l3 1.72" /> <path d="M17.928 6.268l.134 2.232l1.866 1.232" /> <path d="M20.66 7l-5.629 3.25l.01 3.458" /> <path d="M19.928 14.268l-1.866 1.232l-.134 2.232" /> <path d="M20.66 17l-5.629 -3.25l-2.99 1.738" /> <path d="M14 20l-2 -1l-2 1" /> <path d="M12 22v-6.5l-3 -1.72" /> <path d="M6.072 17.732l-.134 -2.232l-1.866 -1.232" /> <path d="M3.34 17l5.629 -3.25l-.01 -3.458" /> <path d="M4.072 9.732l1.866 -1.232l.134 -2.232" /> <path d="M3.34 7l5.629 3.25l2.99 -1.738" /></symbol><symbol id="i-tool" viewBox="0 0 24 24"><path d="M7 10h3v-3l-3.5 -3.5a6 6 0 0 1 8 8l6 6a2 2 0 0 1 -3 3l-6 -6a6 6 0 0 1 -8 -8l3.5 3.5" /></symbol><symbol id="i-download" viewBox="0 0 24 24"><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2 -2v-2" /> <path d="M7 11l5 5l5 -5" /> <path d="M12 4l0 12" /></symbol><symbol id="i-folders" viewBox="0 0 24 24"><path d="M9 3h3l2 2h5a2 2 0 0 1 2 2v7a2 2 0 0 1 -2 2h-10a2 2 0 0 1 -2 -2v-9a2 2 0 0 1 2 -2" /> <path d="M17 16v2a2 2 0 0 1 -2 2h-10a2 2 0 0 1 -2 -2v-9a2 2 0 0 1 2 -2h2" /></symbol><symbol id="i-flag" viewBox="0 0 24 24"><path d="M5 5a5 5 0 0 1 7 0a5 5 0 0 0 7 0v9a5 5 0 0 1 -7 0a5 5 0 0 0 -7 0v-9" /> <path d="M5 21v-7" /></symbol><symbol id="i-bell" viewBox="0 0 24 24"><path d="M10 5a2 2 0 1 1 4 0a7 7 0 0 1 4 6v3a4 4 0 0 0 2 3h-16a4 4 0 0 0 2 -3v-3a7 7 0 0 1 4 -6" /> <path d="M9 17v1a3 3 0 0 0 6 0v-1" /></symbol><symbol id="i-settings" viewBox="0 0 24 24"><path d="M10.325 4.317c.426 -1.756 2.924 -1.756 3.35 0a1.724 1.724 0 0 0 2.573 1.066c1.543 -.94 3.31 .826 2.37 2.37a1.724 1.724 0 0 0 1.065 2.572c1.756 .426 1.756 2.924 0 3.35a1.724 1.724 0 0 0 -1.066 2.573c.94 1.543 -.826 3.31 -2.37 2.37a1.724 1.724 0 0 0 -2.572 1.065c-.426 1.756 -2.924 1.756 -3.35 0a1.724 1.724 0 0 0 -2.573 -1.066c-1.543 .94 -3.31 -.826 -2.37 -2.37a1.724 1.724 0 0 0 -1.065 -2.572c-1.756 -.426 -1.756 -2.924 0 -3.35a1.724 1.724 0 0 0 1.066 -2.573c-.94 -1.543 .826 -3.31 2.37 -2.37c1 .608 2.296 .07 2.572 -1.065" /> <path d="M9 12a3 3 0 1 0 6 0a3 3 0 0 0 -6 0" /></symbol><symbol id="i-arrow-down" viewBox="0 0 24 24"><path d="M12 5l0 14" /> <path d="M18 13l-6 6" /> <path d="M6 13l6 6" /></symbol><symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12l14 0" /></symbol><symbol id="i-device-floppy" viewBox="0 0 24 24"><path d="M6 4h10l4 4v10a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2v-12a2 2 0 0 1 2 -2" /> <path d="M10 14a2 2 0 1 0 4 0a2 2 0 1 0 -4 0" /> <path d="M14 4l0 4l-6 0l0 -4" /></symbol><symbol id="i-scissors" viewBox="0 0 24 24"><path d="M3 7a3 3 0 1 0 6 0a3 3 0 1 0 -6 0" /> <path d="M3 17a3 3 0 1 0 6 0a3 3 0 1 0 -6 0" /> <path d="M8.6 8.6l10.4 10.4" /> <path d="M8.6 15.4l10.4 -10.4" /></symbol><symbol id="i-alert-circle" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0" /> <path d="M12 8v4" /> <path d="M12 16h.01" /></symbol><symbol id="i-crystal-ball" viewBox="0 0 24 24"><path d="M6.73 17.018a8 8 0 1 1 10.54 0" /> <path d="M5 19a2 2 0 0 0 2 2h10a2 2 0 1 0 0 -4h-10a2 2 0 0 0 -2 2" /> <path d="M11 7a3 3 0 0 0 -3 3" /></symbol><symbol id="i-scale" viewBox="0 0 24 24"><path d="M7 20l10 0" /> <path d="M6 6l6 -1l6 1" /> <path d="M12 3l0 17" /> <path d="M9 12l-3 -6l-3 6a3 3 0 0 0 6 0" /> <path d="M21 12l-3 -6l-3 6a3 3 0 0 0 6 0" /></symbol><symbol id="i-hand-stop" viewBox="0 0 24 24"><path d="M8 13v-7.5a1.5 1.5 0 0 1 3 0v6.5" /> <path d="M11 5.5v-2a1.5 1.5 0 1 1 3 0v8.5" /> <path d="M14 5.5a1.5 1.5 0 0 1 3 0v6.5" /> <path d="M17 7.5a1.5 1.5 0 0 1 3 0v8.5a6 6 0 0 1 -6 6h-2h.208a6 6 0 0 1 -5.012 -2.7a69.74 69.74 0 0 1 -.196 -.3c-.312 -.479 -1.407 -2.388 -3.286 -5.728a1.5 1.5 0 0 1 .536 -2.022a1.867 1.867 0 0 1 2.28 .28l1.47 1.47" /></symbol><symbol id="i-cloud" viewBox="0 0 24 24"><path d="M6.657 18c-2.572 0 -4.657 -2.007 -4.657 -4.483c0 -2.475 2.085 -4.482 4.657 -4.482c.393 -1.762 1.794 -3.2 3.675 -3.773c1.88 -.572 3.956 -.193 5.444 1c1.488 1.19 2.162 3.007 1.77 4.769h.99c1.913 0 3.464 1.56 3.464 3.486c0 1.927 -1.551 3.487 -3.465 3.487h-11.878" /></symbol><symbol id="i-upload" viewBox="0 0 24 24"><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2 -2v-2" /> <path d="M7 9l5 -5l5 5" /> <path d="M12 4l0 12" /></symbol><symbol id="i-folder-open" viewBox="0 0 24 24"><path d="M5 19l2.757 -7.351a1 1 0 0 1 .936 -.649h12.307a1 1 0 0 1 .986 1.164l-.996 5.211a2 2 0 0 1 -1.964 1.625h-14.026a2 2 0 0 1 -2 -2v-11a2 2 0 0 1 2 -2h4l3 3h7a2 2 0 0 1 2 2v2" /></symbol><symbol id="i-wifi-off" viewBox="0 0 24 24"><path d="M12 18l.01 0" /> <path d="M9.172 15.172a4 4 0 0 1 5.656 0" /> <path d="M6.343 12.343a7.963 7.963 0 0 1 3.864 -2.14m4.163 .155a7.965 7.965 0 0 1 3.287 2" /> <path d="M3.515 9.515a12 12 0 0 1 3.544 -2.455m3.101 -.92a12 12 0 0 1 10.325 3.374" /> <path d="M3 3l18 18" /></symbol><symbol id="i-device-mobile" viewBox="0 0 24 24"><path d="M6 5a2 2 0 0 1 2 -2h8a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-8a2 2 0 0 1 -2 -2v-14" /> <path d="M11 4h2" /> <path d="M12 17v.01" /></symbol><symbol id="i-target" viewBox="0 0 24 24"><path d="M11 12a1 1 0 1 0 2 0a1 1 0 1 0 -2 0" /> <path d="M7 12a5 5 0 1 0 10 0a5 5 0 1 0 -10 0" /> <path d="M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0" /></symbol><symbol id="i-sparkles" viewBox="0 0 24 24"><path d="M16 18a2 2 0 0 1 2 2a2 2 0 0 1 2 -2a2 2 0 0 1 -2 -2a2 2 0 0 1 -2 2m0 -12a2 2 0 0 1 2 2a2 2 0 0 1 2 -2a2 2 0 0 1 -2 -2a2 2 0 0 1 -2 2m-7 12a6 6 0 0 1 6 -6a6 6 0 0 1 -6 -6a6 6 0 0 1 -6 6a6 6 0 0 1 6 6" /></symbol><symbol id="i-arrow-back-up" viewBox="0 0 24 24"><path d="M9 14l-4 -4l4 -4" /> <path d="M5 10h11a4 4 0 1 1 0 8h-1" /></symbol><symbol id="i-notebook" viewBox="0 0 24 24"><path d="M6 4h11a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-11a1 1 0 0 1 -1 -1v-14a1 1 0 0 1 1 -1m3 0v18" /> <path d="M13 8l2 0" /> <path d="M13 12l2 0" /></symbol><symbol id="i-wallet" viewBox="0 0 24 24"><path d="M17 8v-3a1 1 0 0 0 -1 -1h-10a2 2 0 0 0 0 4h12a1 1 0 0 1 1 1v3m0 4v3a1 1 0 0 1 -1 1h-12a2 2 0 0 1 -2 -2v-12" /> <path d="M20 12v4h-4a2 2 0 0 1 0 -4h4" /></symbol><symbol id="i-repeat" viewBox="0 0 24 24"><path d="M4 12v-3a3 3 0 0 1 3 -3h13m-3 -3l3 3l-3 3" /> <path d="M20 12v3a3 3 0 0 1 -3 3h-13m3 3l-3 -3l3 -3" /></symbol><symbol id="i-user" viewBox="0 0 24 24"><path d="M8 7a4 4 0 1 0 8 0a4 4 0 0 0 -8 0" /> <path d="M6 21v-2a4 4 0 0 1 4 -4h4a4 4 0 0 1 4 4v2" /></symbol><symbol id="i-tag" viewBox="0 0 24 24"><path d="M6.5 7.5a1 1 0 1 0 2 0a1 1 0 1 0 -2 0" /> <path d="M3 6v5.172a2 2 0 0 0 .586 1.414l7.71 7.71a2.41 2.41 0 0 0 3.408 0l5.592 -5.592a2.41 2.41 0 0 0 0 -3.408l-7.71 -7.71a2 2 0 0 0 -1.414 -.586h-5.172a3 3 0 0 0 -3 3" /></symbol><symbol id="i-pin" viewBox="0 0 24 24"><path d="M15 4.5l-4 4l-4 1.5l-1.5 1.5l7 7l1.5 -1.5l1.5 -4l4 -4" /> <path d="M9 15l-4.5 4.5" /> <path d="M14.5 4l5.5 5.5" /></symbol><symbol id="i-arrow-up" viewBox="0 0 24 24"><path d="M12 5l0 14" /> <path d="M18 11l-6 -6" /> <path d="M6 11l6 -6" /></symbol><symbol id="i-star" viewBox="0 0 24 24"><path d="M12 17.75l-6.172 3.245l1.179 -6.873l-5 -4.867l6.9 -1l3.086 -6.253l3.086 6.253l6.9 1l-5 4.867l1.179 6.873l-6.158 -3.245" /></symbol><symbol id="i-phone" viewBox="0 0 24 24"><path d="M5 4h4l2 5l-2.5 1.5a11 11 0 0 0 5 5l1.5 -2.5l5 2v4a2 2 0 0 1 -2 2a16 16 0 0 1 -15 -15a2 2 0 0 1 2 -2" /></symbol><symbol id="i-building" viewBox="0 0 24 24"><path d="M3 21l18 0" /> <path d="M9 8l1 0" /> <path d="M9 12l1 0" /> <path d="M9 16l1 0" /> <path d="M14 8l1 0" /> <path d="M14 12l1 0" /> <path d="M14 16l1 0" /> <path d="M5 21v-16a2 2 0 0 1 2 -2h10a2 2 0 0 1 2 2v16" /></symbol><symbol id="i-flame" viewBox="0 0 24 24"><path d="M12 10.941c2.333 -3.308 .167 -7.823 -1 -8.941c0 3.395 -2.235 5.299 -3.667 6.706c-1.43 1.408 -2.333 3.294 -2.333 5.588c0 3.704 3.134 6.706 7 6.706c3.866 0 7 -3.002 7 -6.706c0 -1.712 -1.232 -4.403 -2.333 -5.588c-2.084 3.353 -3.257 3.353 -4.667 2.235" /></symbol><symbol id="i-chart-pie" viewBox="0 0 24 24"><path d="M10 3.2a9 9 0 1 0 10.8 10.8a1 1 0 0 0 -1 -1h-6.8a2 2 0 0 1 -2 -2v-7a.9 .9 0 0 0 -1 -.8" /> <path d="M15 3.5a9 9 0 0 1 5.5 5.5h-4.5a1 1 0 0 1 -1 -1v-4.5" /></symbol><symbol id="i-eye" viewBox="0 0 24 24"><path d="M10 12a2 2 0 1 0 4 0a2 2 0 0 0 -4 0" /> <path d="M21 12c-2.4 4 -5.4 6 -9 6c-3.6 0 -6.6 -2 -9 -6c2.4 -4 5.4 -6 9 -6c3.6 0 6.6 2 9 6" /></symbol><symbol id="i-eye-off" viewBox="0 0 24 24"><path d="M10.585 10.587a2 2 0 0 0 2.829 2.828" /> <path d="M16.681 16.673a8.717 8.717 0 0 1 -4.681 1.327c-3.6 0 -6.6 -2 -9 -6c1.272 -2.12 2.712 -3.678 4.32 -4.674m2.86 -1.146a9.055 9.055 0 0 1 1.82 -.18c3.6 0 6.6 2 9 6c-.666 1.11 -1.379 2.067 -2.138 2.87" /> <path d="M3 3l18 18" /></symbol><symbol id="i-search" viewBox="0 0 24 24"><path d="M3 10a7 7 0 1 0 14 0a7 7 0 1 0 -14 0" /> <path d="M21 21l-6 -6" /></symbol><symbol id="i-adjustments-horizontal" viewBox="0 0 24 24"><path d="M12 6a2 2 0 1 0 4 0a2 2 0 1 0 -4 0" /> <path d="M4 6l8 0" /> <path d="M16 6l4 0" /> <path d="M6 12a2 2 0 1 0 4 0a2 2 0 1 0 -4 0" /> <path d="M4 12l2 0" /> <path d="M10 12l10 0" /> <path d="M15 18a2 2 0 1 0 4 0a2 2 0 1 0 -4 0" /> <path d="M4 18l11 0" /> <path d="M19 18l1 0" /></symbol><symbol id="i-inbox" viewBox="0 0 24 24"><path d="M4 6a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2l0 -12" /> <path d="M4 13h3l3 3h4l3 -3h3" /></symbol><symbol id="i-arrow-down-left" viewBox="0 0 24 24"><path d="M17 7l-10 10" /> <path d="M16 17l-9 0l0 -9" /></symbol><symbol id="i-arrow-up-right" viewBox="0 0 24 24"><path d="M17 7l-10 10" /> <path d="M8 7l9 0l0 9" /></symbol></defs></svg>
 
 <nav class="nav">
   <button class="nb active" onclick="goPage('dashboard',this)">🏠 Главная</button>
@@ -208,31 +290,37 @@ body{padding-bottom:96px}
   <button class="nb" onclick="goPage('settings',this)">⚙️ Настройки</button>
 </nav>
 
-<div id="topbar"><span class="tb-title" id="tb-title">Главная</span><button class="tb-btn" id="tb-more" onclick="navTo('more')" aria-label="Ещё">⚙️</button></div>
+<div id="topbar"><span class="tb-title" id="tb-title">Главная</span><button class="tb-btn" id="tb-more" onclick="navTo('more')" aria-label="Настройки"><svg class="ic"><use href="#i-settings"/></svg></button></div>
 <div id="subnav"></div>
 <div id="bnav">
-  <button class="bn on" data-g="home" onclick="navTo('home')"><span class="ic">🏠</span>Главная</button>
-  <button class="bn" data-g="money" onclick="navTo('money')"><span class="ic">👛</span>Деньги</button>
-  <button class="bn-plus" onclick="openAddSheet()" aria-label="Добавить">+</button>
-  <button class="bn" data-g="assets" onclick="navTo('assets')"><span class="ic">📈</span>Активы</button>
-  <button class="bn" data-g="budget" onclick="navTo('budget')"><span class="ic">📊</span>Бюджет</button>
+  <button class="bn on" data-g="home" onclick="navTo('home')"><span class="bi"><svg class="ic"><use href="#i-home"/></svg></span>Главная</button>
+  <button class="bn" data-g="money" onclick="navTo('money')"><span class="bi"><svg class="ic"><use href="#i-wallet"/></svg></span>Деньги</button>
+  <button class="bn-plus" onclick="openAddSheet()" aria-label="Добавить"><svg class="ic" style="width:26px;height:26px"><use href="#i-plus"/></svg></button>
+  <button class="bn" data-g="assets" onclick="navTo('assets')"><span class="bi"><svg class="ic"><use href="#i-chart-line"/></svg></span>Активы</button>
+  <button class="bn" data-g="budget" onclick="navTo('budget')"><span class="bi"><svg class="ic"><use href="#i-chart-pie"/></svg></span>Бюджет</button>
 </div>
 <div id="add-sheet-bg" onclick="if(event.target===this)closeAddSheet()">
   <div id="add-sheet">
     <div class="grab"></div>
     <div class="as-title">Новая операция</div>
+    <div class="qwrap" style="margin-bottom:8px">
+      <input class="qi" id="qi" placeholder="кофе 200 · такси 5000" autocomplete="off">
+      <button class="qbtn" onclick="parseQuick().then(()=>{if(!document.getElementById('qi').value)closeAddSheet()})" aria-label="Записать расход">✓</button>
+    </div>
+    <div style="display:flex;gap:8px;align-items:center;margin-bottom:4px"><span style="font-size:12px;color:var(--text2)">Счёт:</span><select class="fi" id="qi-acc" style="flex:1;padding:6px 10px;font-size:13px"></select></div>
+    <div style="font-size:12px;color:var(--text2);margin-bottom:14px">По умолчанию сумы, для рублей добавьте «руб»</div>
     <div class="as-grid">
-      <button class="as-btn" style="background:#0f2f1a;color:var(--green)" onclick="addSheetGo('income')"><span>⬇️</span>Доход</button>
-      <button class="as-btn" style="background:#3f1515;color:var(--red)" onclick="addSheetGo('expense')"><span>⬆️</span>Расход</button>
-      <button class="as-btn" style="background:#0f1f3f;color:var(--blue)" onclick="addSheetGo('transfer')"><span>🔁</span>Перевод</button>
-      <button class="as-btn" style="background:#1f1535;color:var(--purple)" onclick="addSheetGo('debt')"><span>💳</span>Погашение</button>
+      <button class="as-btn" style="background:var(--green-bg);color:var(--green)" onclick="addSheetGo('income')"><span>⬇️</span>Доход</button>
+      <button class="as-btn" style="background:var(--red-bg);color:var(--red)" onclick="addSheetGo('expense')"><span>⬆️</span>Расход</button>
+      <button class="as-btn" style="background:var(--blue-bg);color:var(--blue)" onclick="addSheetGo('transfer')"><span>🔁</span>Перевод</button>
+      <button class="as-btn" style="background:var(--purple-bg);color:var(--purple)" onclick="addSheetGo('debt')"><span>💳</span>Погашение</button>
       <button class="as-btn as-wide" onclick="addSheetGo('buy')"><span>🛒</span>Покупка бумаги</button>
     </div>
   </div>
 </div>
 
 <!-- Синхронизация -->
-<div id="sync-status" onclick="_syncFromSupabase()" title="Статус синхронизации. Нажмите для ручной синхронизации" style="position:fixed;top:54px;left:12px;z-index:99;background:rgba(26,26,38,.92);border:1px solid var(--border2);border-radius:9px;padding:5px 10px;font-size:11px;color:var(--text2);backdrop-filter:blur(8px);cursor:pointer;">⏳ Загрузка</div>
+<div id="sync-status" onclick="_syncFromSupabase()" title="Статус синхронизации. Нажмите для ручной синхронизации" style="position:fixed;top:54px;left:12px;z-index:99;background:var(--bg2);border:1px solid var(--border2);border-radius:9px;padding:5px 10px;font-size:11px;color:var(--text2);backdrop-filter:blur(8px);cursor:pointer;">⏳ Загрузка</div>
 <!-- Курс ЦБ -->
 <div class="rate-badge" id="rate-badge" style="display:flex;align-items:center;gap:6px">
   <span id="rate-txt" onclick="toggleRateEdit()" style="cursor:pointer" title="Нажмите для редактирования курса">...</span>
@@ -267,31 +355,28 @@ body{padding-bottom:96px}
 
 <!-- ===== DASHBOARD ===== -->
 <div id="page-dashboard" class="page active">
+  <div id="home-new">
+    <div class="hcard" id="h-hero" onclick="toggleHomeBreak()" style="cursor:pointer">
+      <div class="h-top"><span class="h-cap">Доступно сейчас</span>
+        <span class="seg" onclick="event.stopPropagation()"><button id="hc-uzs" onclick="setHomeCur('UZS')">сум</button><button id="hc-rub" onclick="setHomeCur('RUB')">₽</button></span></div>
+      <div class="h-big" id="h-total">—</div>
+      <div class="h-sub">карты, наличные и накопительные</div>
+      <div class="h-break" id="h-break" style="display:none"></div>
+      <div class="h-end" id="h-end" style="display:none"><span>К концу месяца с учётом платежей</span><b id="h-end-val"></b></div>
+    </div>
+    <div class="h-sec"><span>Крупнейшие счета</span><a onclick="navTo('money')">Все</a></div>
+    <div class="hcard" id="h-accs"></div>
+    <div class="h-sec"><span>Ближайшие платежи</span><a onclick="navChip('money',3)">Все</a></div>
+    <div class="hcard" id="h-pays"></div>
+  </div>
   <div id="dash-quote" onclick="nextQuote()" style="cursor:pointer;background:linear-gradient(135deg,rgba(99,102,241,.12),rgba(139,92,246,.08));border:1px solid rgba(99,102,241,.25);border-radius:var(--r);padding:16px 18px;margin-bottom:14px;position:relative;overflow:hidden;">
     <div style="position:absolute;top:0;left:0;right:0;height:1px;background:linear-gradient(90deg,transparent,rgba(99,102,241,.4),transparent)"></div>
     <div style="font-size:20px;position:absolute;top:12px;right:16px;opacity:.35">💡</div>
-    <div id="dash-quote-text" style="font-size:13px;color:rgba(200,215,255,.85);line-height:1.6;padding-right:32px"></div>
+    <div id="dash-quote-text" style="font-size:13px;color:var(--text2);line-height:1.6;padding-right:32px"></div>
     <div id="dash-quote-author" style="font-size:11px;color:var(--accent2);margin-top:7px;opacity:.7"></div>
   </div>
+  <div style="display:none">
   <div id="dash-alerts"></div>
-  <div class="card">
-    <div class="card-title">Быстрый ввод расхода</div>
-    <div class="qwrap">
-      <input class="qi" id="qi" placeholder="кофе 200 · проезд 5000 · такси 15000" autocomplete="off">
-      <button class="qbtn" onclick="parseQuick()">−</button>
-    </div>
-    <div style="display:flex;gap:8px;align-items:center;margin-top:6px">
-      <span style="font-size:12px;color:var(--text2);flex:1">Счёт:</span>
-      <select class="fi" id="qi-acc" style="flex:2;padding:6px 10px;font-size:12px"></select>
-    </div>
-    <div style="font-size:12px;color:var(--text2);margin-top:5px">По умолчанию — сумы. Добавьте «руб» для рублей</div>
-    <div style="display:flex;gap:7px;margin-top:12px">
-      <button class="btn btn-sm" style="flex:1;background:var(--green-bg);color:var(--green);border:1px solid var(--green-border);box-shadow:none;" onclick="openTransfer('income')">➕ Доход</button>
-      <button class="btn btn-sm" style="flex:1;background:var(--red-bg);color:var(--red);border:1px solid var(--red-border);box-shadow:none;" onclick="openTransfer('expense')">➖ Расход</button>
-      <button class="btn btn-sm" style="flex:1;background:var(--blue-bg);color:var(--blue);border:1px solid var(--blue-border);box-shadow:none;" onclick="openTransfer('transfer')">↔️ Перевод</button>
-      <button class="btn btn-sm" style="flex:1;background:var(--purple-bg);color:var(--purple);border:1px solid var(--purple-border);box-shadow:none;" onclick="openTransfer('debt')">💳 Погашение</button>
-    </div>
-  </div>
   <!-- Liquid balance hero card -->
   <div style="background:linear-gradient(135deg,rgba(251,191,36,.12),rgba(245,158,11,.06));border:1px solid rgba(251,191,36,.22);border-radius:var(--r);padding:18px;margin-bottom:14px;position:relative;overflow:hidden;">
     <div style="position:absolute;top:0;left:0;right:0;height:1px;background:linear-gradient(90deg,transparent,rgba(251,191,36,.4),transparent)"></div>
@@ -305,6 +390,7 @@ body{padding-bottom:96px}
       </div>
     </div>
     <span id="d-liquid-after" style="display:none"></span>
+  </div>
   </div>
   <!-- Hidden elements for JS compatibility -->
   <span id="d-assets" style="display:none"></span>
@@ -387,7 +473,7 @@ body{padding-bottom:96px}
   <div id="credits-list"></div>
   <div id="credits-total-card" style="display:none;background:linear-gradient(135deg,rgba(248,113,113,.08),rgba(239,68,68,.04));border:1px solid rgba(248,113,113,.18);border-radius:var(--r);padding:14px;margin:8px 0 4px">
     <div style="display:flex;justify-content:space-between;align-items:center">
-      <span style="font-size:11px;color:rgba(248,113,113,.7);text-transform:uppercase;letter-spacing:.7px;font-weight:700">Итого кредитов</span>
+      <span style="font-size:11px;color:var(--red);text-transform:uppercase;letter-spacing:.7px;font-weight:700">Итого кредитов</span>
       <span id="credits-total-val" style="font-size:20px;font-weight:700;color:var(--red)">0 ₽</span>
     </div>
     <div id="credits-total-rows" style="margin-top:8px;font-size:12px;color:var(--text2)"></div>
@@ -405,7 +491,7 @@ body{padding-bottom:96px}
   <div id="loans-list"></div>
   <!-- Итого долги -->
   <div id="debts-total-card" style="background:linear-gradient(135deg,rgba(248,113,113,.1),rgba(239,68,68,.06));border:1px solid rgba(248,113,113,.2);border-radius:var(--r);padding:16px;margin-top:16px;display:none">
-    <div style="font-size:11px;color:rgba(248,113,113,.65);text-transform:uppercase;letter-spacing:.8px;font-weight:700;margin-bottom:10px">Итого долгов (в рублях)</div>
+    <div style="font-size:11px;color:var(--red);text-transform:uppercase;letter-spacing:.8px;font-weight:700;margin-bottom:10px">Итого долгов (в рублях)</div>
     <div id="debts-total-rows" style="font-size:13px;color:var(--text2);line-height:2"></div>
     <div style="border-top:1px solid rgba(248,113,113,.15);margin-top:10px;padding-top:10px;display:flex;justify-content:space-between;align-items:center">
       <span style="font-size:12px;color:var(--text2)">Всего</span>
@@ -698,6 +784,14 @@ body{padding-bottom:96px}
 
 <!-- SETTINGS PAGE -->
 <div id="page-settings" class="page">
+  <div class="card">
+    <div class="card-title">Оформление</div>
+    <div style="display:flex;gap:8px">
+      <button class="theme-chip" id="th-auto" onclick="setTheme('auto')">Как в системе</button>
+      <button class="theme-chip" id="th-light" onclick="setTheme('light')">Светлая</button>
+      <button class="theme-chip" id="th-dark" onclick="setTheme('dark')">Тёмная</button>
+    </div>
+  </div>
   <!-- Профиль -->
   <div class="card">
     <div class="card-title">👤 Профиль</div>
@@ -743,7 +837,7 @@ body{padding-bottom:96px}
       </div>
       <div style="display:flex;justify-content:space-between;align-items:center">
         <span style="color:var(--text2)">Версия:</span>
-        <span style="color:var(--text2)">1.21.0</span>
+        <span style="color:var(--text2)">1.22.0</span>
       </div>
     </div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">
@@ -1208,10 +1302,10 @@ body{padding-bottom:96px}
   <input type="hidden" id="tr-edit-id" value="">
   <!-- Type tabs -->
   <div style="display:flex;gap:6px;margin-bottom:14px">
-    <button id="tr-tab-inc" class="btn btn-sm" onclick="trSetType('income')" style="flex:1;background:#0f2f1a;color:var(--green)">📥 Доход</button>
-    <button id="tr-tab-exp" class="btn btn-sm" onclick="trSetType('expense')" style="flex:1;background:#3f1515;color:var(--red)">📤 Расход</button>
-    <button id="tr-tab-tr" class="btn btn-sm" onclick="trSetType('transfer')" style="flex:1;background:#0f1f3f;color:var(--blue)">↔️ Перевод</button>
-    <button id="tr-tab-debt" class="btn btn-sm" onclick="trSetType('debt')" style="flex:1;background:#1f1535;color:var(--purple)">💳 Погашение</button>
+    <button id="tr-tab-inc" class="btn btn-sm" onclick="trSetType('income')" style="flex:1;background:var(--green-bg);color:var(--green)">📥 Доход</button>
+    <button id="tr-tab-exp" class="btn btn-sm" onclick="trSetType('expense')" style="flex:1;background:var(--red-bg);color:var(--red)">📤 Расход</button>
+    <button id="tr-tab-tr" class="btn btn-sm" onclick="trSetType('transfer')" style="flex:1;background:var(--blue-bg);color:var(--blue)">↔️ Перевод</button>
+    <button id="tr-tab-debt" class="btn btn-sm" onclick="trSetType('debt')" style="flex:1;background:var(--purple-bg);color:var(--purple)">💳 Погашение</button>
   </div>
   <!-- Amount + date -->
   <div class="fr">
@@ -1286,7 +1380,7 @@ body{padding-bottom:96px}
       <div id="tr-loan-preview" style="display:none;margin-top:8px;background:rgba(99,102,241,.08);border:1px solid var(--border2);border-radius:8px;padding:8px 10px;font-size:12px;color:var(--text)"></div>
     </div>
   </div>
-  <div id="tr-warn" style="display:none;background:#3f1515;color:var(--red);border-radius:8px;padding:8px 12px;font-size:12px;margin-bottom:8px"></div>
+  <div id="tr-warn" style="display:none;background:var(--red-bg);color:var(--red);border-radius:8px;padding:8px 12px;font-size:12px;margin-bottom:8px"></div>
   <div class="factions">
     <button class="btn btn-ghost" onclick="closeM('modal-transfer')">Отмена</button>
     <button class="btn" id="tr-save-btn" onclick="saveTransfer()">Сохранить</button>
@@ -2150,6 +2244,150 @@ function addSheetGo(t){
 }
 document.addEventListener('DOMContentLoaded',()=>{setDebtsView('credits');_navSync();});
 
+
+// ===== v1.22 ИКОНКИ: эмодзи интерфейса -> линейные SVG =====
+(function(){
+  const MAP={'✏':'pencil','💳':'credit-card','✅':'circle-check','🏦':'building-bank','📈':'chart-line','⚠':'alert-triangle','🗑':'trash','💰':'coins','📊':'chart-bar','🔄':'refresh','⚡':'bolt','⏳':'hourglass','❓':'help-circle','📦':'package','📅':'calendar','🤝':'heart-handshake','❌':'circle-x','✕':'x','💸':'cash','💚':'heart','🏠':'home','🛒':'shopping-cart','↔':'arrows-left-right','💵':'cash','💼':'briefcase','✓':'check','➕':'plus','💱':'arrows-exchange','▶':'chevron-right','◀':'chevron-left','🌋':'flame','📋':'clipboard-list','📄':'file-text','💡':'bulb','⛄':'snowflake','🔧':'tool','📥':'download','🗂':'folders','🏁':'flag','🔔':'bell','⚙':'settings','⬇':'arrow-down','➖':'minus','💾':'device-floppy','✂':'scissors','🚨':'alert-circle','🔮':'crystal-ball','⚖':'scale','✋':'hand-stop','☁':'cloud','📤':'upload','📂':'folder-open','📴':'wifi-off','📱':'device-mobile','🎯':'target','✨':'sparkles','↩':'arrow-back-up','📒':'notebook','👛':'wallet','🔁':'repeat','👤':'user','🏷':'tag','🏛':'building-bank','📌':'pin','⬆':'arrow-up','★':'star','☆':'star','⭐':'star','📞':'phone','🏢':'building','🔥':'flame'};
+  const DOT={'🔴':'var(--red)','🟢':'var(--green)','⚪':'var(--text3)'};
+  const keys=Object.keys(MAP).concat(Object.keys(DOT)).sort((a,b)=>b.length-a.length);
+  const src='('+keys.join('|')+')\\uFE0F?';
+  const reG=new RegExp(src,'g'),reT=new RegExp(src);
+  const SKIP={SCRIPT:1,STYLE:1,TEXTAREA:1,OPTION:1,TITLE:1,INPUT:1,SELECT:1};
+  const esc=t=>t.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  function proc(root){
+    const list=[];
+    const w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT,{acceptNode(n){
+      const p=n.parentNode;
+      if(!p||SKIP[p.nodeName]||(p.closest&&p.closest('svg,[contenteditable=true]')))return NodeFilter.FILTER_REJECT;
+      return reT.test(n.nodeValue)?NodeFilter.FILTER_ACCEPT:NodeFilter.FILTER_REJECT;}});
+    while(w.nextNode())list.push(w.currentNode);
+    list.forEach(n=>{
+      const html=esc(n.nodeValue).replace(reG,(m,k)=>{
+        if(DOT[k])return '<span class="dot" style="background:'+DOT[k]+'"></span>';
+        return '<svg class="ic"><use href="#i-'+MAP[k]+'"/></svg>';});
+      const t=document.createElement('template');t.innerHTML=html;
+      n.parentNode.replaceChild(t.content,n);
+    });
+  }
+  let sched=false;
+  const obs=new MutationObserver(()=>{
+    if(sched)return;sched=true;
+    requestAnimationFrame(()=>{sched=false;obs.disconnect();try{proc(document.body);}catch(e){console.error(e);}obs.observe(document.body,{childList:true,subtree:true,characterData:true});});
+  });
+  function start(){try{proc(document.body);}catch(e){console.error(e);}obs.observe(document.body,{childList:true,subtree:true,characterData:true});}
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start);else start();
+})();
+
+// ===== v1.22 ТЕМА =====
+function setTheme(t){
+  try{if(t==='auto')localStorage.removeItem('theme');else localStorage.setItem('theme',t);}catch(e){}
+  if(t==='auto')delete document.documentElement.dataset.theme;else document.documentElement.dataset.theme=t;
+  _themeBtns();
+}
+function _themeBtns(){
+  let t='auto';try{t=localStorage.getItem('theme')||'auto';}catch(e){}
+  ['auto','light','dark'].forEach(k=>{const b=document.getElementById('th-'+k);if(b)b.classList.toggle('on',k===t);});
+}
+document.addEventListener('DOMContentLoaded',_themeBtns);
+
+// ===== v1.22 ГЛАВНАЯ =====
+let _homeCur='RUB';try{_homeCur=localStorage.getItem('home_cur')||'RUB';}catch(e){}
+let _homeBreak=false;
+function setHomeCur(c){_homeCur=c;try{localStorage.setItem('home_cur',c);}catch(e){}renderHome();}
+function toggleHomeBreak(){_homeBreak=!_homeBreak;renderHome();}
+function _hFmt(rub){return _homeCur==='UZS'?fmt(Math.round(rub*FX.RUB_UZS),'UZS'):fmt(Math.round(rub),'RUB');}
+function _hRow(icon,tone,name,note,amt,click){
+  return `<div class="h-row"${click?` onclick="${click}" style="cursor:pointer"`:''}>
+    <div class="h-ic" style="background:var(--${tone}-bg);color:var(--${tone})">${icon}</div>
+    <div class="h-mid"><div class="h-name">${name}</div><div class="h-note">${note}</div></div>
+    <div class="h-amt">${amt}</div></div>`;
+}
+function renderHome(){
+  const el=document.getElementById('h-total');if(!el)return;
+  document.getElementById('hc-uzs').classList.toggle('on',_homeCur==='UZS');
+  document.getElementById('hc-rub').classList.toggle('on',_homeCur==='RUB');
+  // доступно: карты, наличные, накопительные счета и вклады; брокерский остаток не входит
+  const liqTypes=['Наличные','Дебетовая карта','Накопительный счёт'];
+  const accs=S.accounts.filter(a=>liqTypes.includes(a.type));
+  const accRUB=accs.reduce((s,a)=>s+toRUB(calcBalance(a.id),a.currency||'RUB'),0);
+  const savs=(S.assets||[]).filter(a=>a.assetType==='savings'||a.assetType==='deposit');
+  const savRUB=savs.reduce((s,a)=>s+toRUB(calcBalance('asset:'+a.id),a.currency||'RUB'),0);
+  const total=accRUB+savRUB;
+  el.textContent=_hFmt(total);
+  el.style.color=total<0?'var(--red)':'var(--text)';
+  const br=document.getElementById('h-break');
+  if(_homeBreak){
+    const brokerRUB=(S.assets||[]).filter(a=>a.assetType==='broker').reduce((s,a)=>s+toRUB(calcBalance('asset:'+a.id),a.currency||'RUB'),0);
+    br.style.display='';
+    br.innerHTML=`<div><span>Карты, наличные и накопительные счета</span><b>${_hFmt(accRUB)}</b></div><div><span>Вклады и накопления</span><b>${_hFmt(savRUB)}</b></div><small>Брокерский счёт (${_hFmt(brokerRUB)}) не входит: вывод занимает время. Он учитывается только при расчёте покупок на рынке.</small>`;
+  }else br.style.display='none';
+  const un=(window._homeCalc&&window._homeCalc.unpaid)||0;
+  const endEl=document.getElementById('h-end');
+  if(un>0){
+    endEl.style.display='';
+    const after=total-un;
+    const v=document.getElementById('h-end-val');
+    v.textContent=(after<0?'−':'')+_hFmt(Math.abs(after));
+    v.style.color=after>=0?'var(--green)':'var(--red)';
+  }else endEl.style.display='none';
+
+  // три крупнейших счёта
+  const top=[...S.accounts].map(a=>({a,v:toRUB(calcBalance(a.id),a.currency||'RUB')})).filter(x=>x.v>0).sort((x,y)=>y.v-x.v).slice(0,3);
+  document.getElementById('h-accs').innerHTML=top.length?top.map(({a})=>{
+    const cash=a.type==='Наличные';
+    return _hRow(cash?'💵':'💳',cash?'green':'blue',a.name,(a.type||'Счёт')+' · '+(a.currency||'RUB'),fmt(calcBalance(a.id),a.currency||'RUB'),"navTo('money')");
+  }).join(''):'<div class="h-note">Нет счетов с положительным остатком</div>';
+
+  // три ближайших платежа
+  const now=new Date(),t0=new Date(now.getFullYear(),now.getMonth(),now.getDate());
+  const items=[];
+  S.credits.forEach(c=>{
+    if(!c.day||!c.payment)return;
+    for(let k=0;k<2;k++){
+      const y=t0.getFullYear(),m=t0.getMonth()+k;
+      if(k===0&&crPaidInMonth(c,y,t0.getMonth()))continue;
+      const pd=new Date(y,m,c.day);
+      if(pd<t0)continue;
+      if(c.end){const[ey,em]=c.end.split('-').map(Number);if(pd>new Date(ey,em-1,c.day+1))continue;}
+      items.push({kind:'credit',id:c.id,name:c.name,amount:c.payment,cur:c.currency||'RUB',date:pd,icon:'🏦'});
+      break;
+    }
+  });
+  S.loans.forEach(l=>{
+    if(!l.due||!(l.amount>0))return;
+    const d=new Date(l.due);const d0=new Date(d.getFullYear(),d.getMonth(),d.getDate());
+    items.push({kind:'loan',id:l.id,name:'Долг: '+l.name,amount:l.amount,cur:l.currency||'UZS',date:d0,icon:'🤝'});
+  });
+  (S.creditCards||[]).forEach(cc=>{
+    if(!cc.debt)return;
+    let bd=new Date(t0.getFullYear(),t0.getMonth(),cc.billingDay||1);
+    if(bd>t0)bd.setMonth(bd.getMonth()-1);
+    const gd=new Date(bd);gd.setDate(gd.getDate()+(cc.grace||55));
+    items.push({kind:'cc',id:cc.id,name:'Карта: '+cc.name,amount:cc.debt,cur:cc.currency||'RUB',date:gd,icon:'💳'});
+  });
+  for(let k=0;k<2;k++){
+    getPlannedEventsForMonth(t0.getFullYear(),t0.getMonth()+k).filter(ev=>!ev.auto&&ev.type==='expense').forEach(ev=>{
+      const d=new Date(ev.date);const d0=new Date(d.getFullYear(),d.getMonth(),d.getDate());
+      if(d0<t0)return;
+      items.push({kind:'plan',id:ev.id,name:ev.name||ev.description||'Плановый расход',amount:ev.amount||0,cur:ev.currency||'RUB',date:d0,icon:'📅'});
+    });
+  }
+  items.forEach(p=>{p.dl=Math.round((p.date-t0)/86400000);});
+  items.sort((x,y)=>x.date-y.date);
+  const hid=window._hiddenAlerts||new Set();
+  const list=items.filter(p=>!hid.has(p.kind+':'+p.id)).slice(0,3);
+  document.getElementById('h-pays').innerHTML=list.length?list.map(p=>{
+    const note=p.dl<0?'просрочен':p.dl===0?'сегодня':p.dl===1?'завтра':p.dl<=7?'через '+p.dl+' дн.':fmtD(p.date);
+    const tone=p.dl<=0?'red':p.dl<=3?'yellow':'blue';
+    const click=p.kind==='plan'?"navChip('money',3)":`openPaymentModal(${JSON.stringify(p).replace(/"/g,'&quot;')})`;
+    return _hRow(p.icon,tone,p.name,note+' · '+fmtD(p.date),fmt(p.amount,p.cur),click);
+  }).join(''):'<div class="h-note">Ближайших платежей нет</div>';
+}
+(function(){
+  const _rd0=renderDashboard;
+  renderDashboard=function(){_rd0();try{renderHome();}catch(e){console.error('renderHome',e);}};
+})();
+
 // ===== SWIPE NAVIGATION =====
 (function(){
   let _swipeX=null,_swipeY=null,_swipeTime=null;
@@ -2242,11 +2480,11 @@ let _trType='expense';
 function trSetType(t){
   _trType=t;
   const tabs={income:'tr-tab-inc',expense:'tr-tab-exp',transfer:'tr-tab-tr',debt:'tr-tab-debt'};
-  const colors={income:'#0f2f1a',expense:'#3f1515',transfer:'#0f1f3f',debt:'#1f1535'};
+  const colors={income:'var(--green-bg)',expense:'var(--red-bg)',transfer:'var(--blue-bg)',debt:'var(--purple-bg)'};
   const textColors={income:'var(--green)',expense:'var(--red)',transfer:'var(--blue)',debt:'var(--purple)'};
   Object.entries(tabs).forEach(([type,id])=>{
     const el=document.getElementById(id);if(!el)return;
-    el.style.background=type===t?colors[t]:(type==='income'?'#0f2f1a':type==='expense'?'#3f1515':type==='transfer'?'#0f1f3f':'#1f1535');
+    el.style.background=type===t?colors[t]:(type==='income'?'var(--green-bg)':type==='expense'?'var(--red-bg)':type==='transfer'?'var(--blue-bg)':'var(--purple-bg)');
     el.style.opacity=type===t?'1':'0.4';
   });
   document.getElementById('tr-block-tx').style.display=(t==='income'||t==='expense')?'':'none';
@@ -2788,7 +3026,7 @@ function renderAccounts(){
          <button class="ibtn" style="font-size:10px;padding:1px 6px;color:var(--green)" onclick="collectInterest('${a.id}')">Собрать</button></div>`:'';
     return`<div class="item" data-dnd-id="${a.id}" onclick="openDetailDrawer('account','${a.id}')" style="cursor:pointer">
       ${isManual?`<div class="dnd-handle" onclick="event.stopPropagation()">⠿</div>`:''}
-      <div class="ii" style="background:#0f1f3f">${ico[a.type]||'🏦'}</div>
+      <div class="ii" style="background:var(--blue-bg)">${ico[a.type]||'🏦'}</div>
       <div class="iinfo">
         <div class="iname">${a.name}${a.primary?' <span class="b b-blue">Основной</span>':''} <span class="b b-${cur==='UZS'?'yellow':'blue'}">${cur}</span></div>
         <div class="isub">${a.type}${a.interestEnabled?' · '+a.interestRate+'% год':''}</div>
@@ -4303,7 +4541,7 @@ function renderAssets(){
       const nPos=S.assets.filter(x=>x.trades&&x.trades.some(t=>t.accId==='asset:'+a.id)).length;
       return`<div class="item" data-dnd-id="${a.id}" onclick="openDetailDrawer('asset','${a.id}')" style="cursor:pointer">
         ${isManualAst?`<div class="dnd-handle" onclick="event.stopPropagation()">⠿</div>`:''}
-        <div class="ii" style="background:#1f1535">💼</div>
+        <div class="ii" style="background:var(--purple-bg)">💼</div>
         <div class="iinfo">
           <div class="iname">${a.name} <span class="at-badge">Брокерский счёт</span> <span class="b b-${cur==='UZS'?'yellow':'blue'}">${cur}</span></div>
           <div class="isub">Свободные деньги${nPos?' · бумаг: '+nPos:''} · не входит в «Доступно»</div>
@@ -4337,7 +4575,7 @@ function renderAssets(){
       const accruedLine=accrued>0?`<div style="font-size:11px;margin-top:1px">Начислено: <span style="color:var(--yellow)">+${fmt(accrued,cur)}</span>${_daysShow>0?` <span style="color:var(--text2)">за ${_daysShow} дн.</span>`:''}${isSavingsCard&&dailyAccrual?` · <span style="color:var(--text2)">+${fmt(dailyAccrual,cur)}/день</span>`:''}${totalInc&&!isSavingsCard?` · За срок: <span style="color:var(--green)">+${fmt(totalInc,cur)}</span>`:''}${a.end&&!isSavingsCard?` · до ${fmtD(a.end)}`:''}</div>`:'';
       return`<div class="item" data-dnd-id="${a.id}" onclick="openDetailDrawer('asset','${a.id}')" style="cursor:pointer">
         ${isManualAst?`<div class="dnd-handle" onclick="event.stopPropagation()">⠿</div>`:''}
-        <div class="ii" style="background:#0f1f3f">${typeI[a.assetType]||'🏦'}</div>
+        <div class="ii" style="background:var(--blue-bg)">${typeI[a.assetType]||'🏦'}</div>
         <div class="iinfo">
           <div class="iname">${a.name} <span class="at-badge">${typeL[a.assetType]}</span></div>
           <div class="isub">${a.rate||0}% · ${subtypeL[a.subtype]||''} · <span class="b b-green">+${fmt(mi,cur)}/мес</span></div>
@@ -4358,7 +4596,7 @@ function renderAssets(){
       const cur=a.currency||'RUB';
       return`<div class="item" data-dnd-id="${a.id}" onclick="openDetailDrawer('asset','${a.id}')" style="cursor:pointer">
         ${isManualAst?`<div class="dnd-handle" onclick="event.stopPropagation()">⠿</div>`:''}
-        <div class="ii" style="background:#1f1535">${typeI[a.assetType]||'📈'}</div>
+        <div class="ii" style="background:var(--purple-bg)">${typeI[a.assetType]||'📈'}</div>
         <div class="iinfo">
           <div class="iname">${a.name}${a.ticker?' <span class="b b-blue">'+a.ticker+'</span>':''} <span class="at-badge">${typeL[a.assetType]||a.assetType}</span></div>
           <div class="isub">${a.qty||0} шт · ср. цена ${fmtP(a.buyLot||a.buy||0,cur)} · сейчас ${fmtP(a.cur||0,cur)}${a.trades&&a.trades.length>1?' · сделок: '+a.trades.length:''}</div>
@@ -5123,7 +5361,7 @@ async function renderCredits(){
       const savedLine=c.savedInterest>0
         ?`<span style="color:var(--green)">сэкономлено: <b>+${fmt(Math.round(c.savedInterest),cur)}</b></span> · `:'';
       return`<div class="item" style="opacity:.85">
-        <div class="ii" style="background:#0a2a1a">✅</div>
+        <div class="ii" style="background:var(--green-bg)">✅</div>
         <div class="iinfo">
           <div class="iname">${c.name}${c.contractNumber?` <span style="font-size:10px;color:var(--text3)">№${c.contractNumber}</span>`:''}</div>
           <div class="isub" style="display:flex;flex-wrap:wrap;gap:4px;margin-top:2px">
@@ -5203,7 +5441,7 @@ async function renderCredits(){
       rateBadges+=`<span class="b b-yellow">ставка?</span>`;
     }
     return`<div class="item" onclick="openDetailDrawer('credit','${c.id}')" style="cursor:pointer">
-      <div class="ii" style="background:#1f1535">${ico[c.type]||'🏦'}</div>
+      <div class="ii" style="background:var(--purple-bg)">${ico[c.type]||'🏦'}</div>
       <div class="iinfo">
         <div class="iname">${c.name}</div>
         <div class="isub">
@@ -5694,7 +5932,7 @@ function renderLoans(){
       const paid=l.paidTotal||orig;
       const cur=l.currency||'RUB';
       return`<div class="item" style="opacity:.8">
-        <div class="ii" style="background:#0a2a1a">✅</div>
+        <div class="ii" style="background:var(--green-bg)">✅</div>
         <div class="iinfo">
           <div class="iname">${l.name}</div>
           <div class="isub">Закрыт: ${fmtD(l.closedAt||'')} ${l.note?'· '+l.note:''}</div>
@@ -5717,7 +5955,7 @@ function renderLoans(){
   el.innerHTML=S.loans.map(l=>{
     const ov=l.due&&new Date(l.due)<now;
     return`<div class="item" onclick="openDetailDrawer('loan','${l.id}')" style="cursor:pointer">
-      <div class="ii" style="background:${ov?'#3f1515':'#0f2f1a'}">${ov?'⚠️':'🤝'}</div>
+      <div class="ii" style="background:${ov?'var(--red-bg)':'var(--green-bg)'}">${ov?'⚠️':'🤝'}</div>
       <div class="iinfo"><div class="iname">${l.name}</div>
         <div class="isub">${l.note||''} ${l.due?'· до '+fmtD(l.due):''} ${ov?'<span class="b b-red">Просрочен</span>':''}</div>
       </div>
@@ -7337,7 +7575,7 @@ function renderPayments(){
 function payRow(p,isOv=false){
   const dl=Math.round((p.date-new Date())/86400000);
   const icon=isOv?'🔴':(p.icon||'🔔');
-  const bg=isOv?'#3f1515':(p.icon==='🤝'?'#0f2f1a':'#2f1f00');
+  const bg=isOv?'var(--red-bg)':(p.icon==='🤝'?'var(--green-bg)':'#2f1f00');
   return`<div class="item">
     <div class="ii" style="background:${bg}">${icon}</div>
     <div class="iinfo"><div class="iname">${p.name}</div>
@@ -8310,7 +8548,7 @@ function renderDashboard(){
   if(!liqUzsEl){
     liqUzsEl=document.createElement('div');
     liqUzsEl.id='d-liquid-uzs';
-    liqUzsEl.style.cssText='font-size:14px;color:rgba(251,191,36,.7);margin-top:2px;letter-spacing:-.3px';
+    liqUzsEl.style.cssText='font-size:14px;color:var(--yellow);margin-top:2px;letter-spacing:-.3px';
     liqEl.after(liqUzsEl);
   }
   liqUzsEl.textContent=liquidUZS>0?'/ '+fmt(liquidUZS,'UZS'):'';
@@ -8338,6 +8576,7 @@ function renderDashboard(){
   const totalUnpaidRUB=unpaidDebtRUB+unpaidPlanEvRUB+remainCatRUB;
   const liquidTotal=liquidAccRUB+liquidSavRUB;
   const afterPlan=liquidTotal-totalUnpaidRUB;
+  window._homeCalc={unpaid:totalUnpaidRUB};
   const hintEl=document.getElementById('d-liquid-plan-hint');
   const planExpLeftEl=document.getElementById('d-plan-exp-left');
   const liquidAfterEl=document.getElementById('d-liquid-after');
