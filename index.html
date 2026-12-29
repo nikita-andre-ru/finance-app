@@ -310,6 +310,43 @@ html.m .sum-tile{background:var(--bg3);border-radius:10px;padding:10px}
 html.m .sum-tile .k{font-size:11px;color:var(--text2)}
 html.m .sum-tile .v{font-size:16px;font-weight:600;margin-top:2px}
 html.m .bar8{height:8px;background:var(--bg3);border-radius:4px;overflow:hidden;display:flex}
+
+#flt-sheet-bg,#undo-bar,.an-toolbar{display:none}
+html.m .an-toolbar{display:block;margin-bottom:6px}
+html.m #an-ops-card>.shdr,html.m #analytics-tx-filters{display:none}
+html.m #page-analytics.v-ops>*:not(#an-ops-card):not(#per-bar){display:none!important}
+html.m #page-analytics.v-stats>#an-ops-card{display:none}
+html.m .an-search{display:flex;align-items:center;gap:8px;background:var(--bg3);border-radius:12px;padding:0 6px 0 12px;min-height:44px;color:var(--text2)}
+html.m .an-search input{flex:1;min-width:0;border:none;background:none;outline:none;color:var(--text);font-size:15px;padding:10px 0}
+html.m .an-search button{position:relative;width:40px;height:40px;border:none;background:none;color:var(--text2);font-size:21px;border-radius:10px;cursor:pointer}
+html.m .an-search button.on{color:var(--accent2);background:var(--accent-bg)}
+html.m #an-fchips{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+html.m #an-fchips span{font-size:12px;background:var(--accent-bg);color:var(--accent2);border-radius:14px;padding:5px 10px;display:inline-flex;align-items:center;gap:4px;cursor:pointer}
+html.m #an-fsum{font-size:12px;color:var(--text2);margin:10px 2px 4px}
+html.m #an-txs .txrow,html.m #dash-txs .txrow{min-height:60px}
+html.m #an-txs .txrow .ibtn,html.m #dash-txs .txrow .ibtn{display:none}
+html.m .sw-row{position:relative;overflow:hidden;padding:0!important}
+html.m .sw-inner{display:flex;align-items:center;gap:10px;width:100%;padding:10px 0;background:var(--bg2);position:relative;z-index:1;transition:transform .2s ease}
+html.m .sw-inner.drag{transition:none}
+html.m .sw-act{position:absolute;top:0;right:0;bottom:0;width:136px;display:flex}
+html.m .sw-act button{flex:1;border:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:11px;cursor:pointer}
+html.m .sw-act .sw-e{background:var(--accent-bg);color:var(--accent2)}
+html.m .sw-act .sw-d{background:var(--red-bg);color:var(--red)}
+html.m .sw-act .ic{width:22px;height:22px}
+html.m #undo-bar{position:fixed;left:12px;right:12px;bottom:84px;z-index:310;background:var(--fill);color:var(--on-fill);border-radius:12px;padding:0 6px 0 16px;min-height:48px;align-items:center;justify-content:space-between;font-size:14px;max-width:696px;margin:0 auto}
+html.m #undo-bar.show{display:flex}
+html.m #undo-bar button{border:none;background:none;color:inherit;font-weight:600;font-size:14px;padding:12px;cursor:pointer;text-decoration:underline}
+html.m #flt-sheet-bg.open{display:block;position:fixed;inset:0;z-index:300;background:rgba(0,0,0,.45)}
+html.m #flt-sheet{position:absolute;left:0;right:0;bottom:0;background:var(--bg2);border-radius:20px 20px 0 0;padding:10px 16px calc(18px + env(safe-area-inset-bottom));max-width:720px;margin:0 auto;max-height:88vh;overflow-y:auto}
+html.m #flt-sheet .grab{width:38px;height:4px;border-radius:2px;background:var(--border2);margin:0 auto 12px}
+html.m #flt-sheet h4{font-size:13px;font-weight:600;color:var(--text2);margin:14px 0 8px}
+html.m #flt-sheet .chips{display:flex;flex-wrap:wrap;gap:6px}
+html.m #flt-sheet .chips button{border:1px solid var(--border2);background:var(--bg3);color:var(--text2);border-radius:16px;padding:0 14px;min-height:36px;font-size:13px;cursor:pointer}
+html.m #flt-sheet .chips button.on{background:var(--fill);color:var(--on-fill);border-color:var(--fill)}
+html.m #flt-sheet .amt{display:flex;gap:8px}
+html.m #flt-sheet .amt input{flex:1;min-width:0}
+html.m #flt-sheet .acts{display:flex;gap:8px;margin-top:18px}
+html.m #flt-sheet .acts button{flex:1;min-height:46px;border-radius:12px;border:none;font-size:15px;font-weight:500;cursor:pointer}
 </style>
 </head>
 <body>
@@ -338,6 +375,8 @@ html.m .bar8{height:8px;background:var(--bg3);border-radius:4px;overflow:hidden;
   <button class="bn" data-g="assets" onclick="navTo('assets')"><span class="bi"><svg class="ic"><use href="#i-chart-line"/></svg></span>Активы</button>
   <button class="bn" data-g="budget" onclick="navTo('budget')"><span class="bi"><svg class="ic"><use href="#i-chart-pie"/></svg></span>Бюджет</button>
 </div>
+<div id="undo-bar"><span id="undo-msg">Операция удалена</span><button onclick="undoRun()">Отменить</button></div>
+<div id="flt-sheet-bg" onclick="if(event.target===this)closeFilters()"><div id="flt-sheet"></div></div>
 <div id="add-sheet-bg" onclick="if(event.target===this)closeAddSheet()">
   <div id="add-sheet">
     <div class="grab"></div>
@@ -744,7 +783,7 @@ html.m .bar8{height:8px;background:var(--bg3);border-radius:4px;overflow:hidden;
     <div id="an-cats"></div>
   </div>
   <!-- Список операций -->
-  <div class="card">
+  <div class="card" id="an-ops-card">
     <div class="shdr">
       <div class="card-title" style="margin:0">Операции</div>
       <button class="ibtn" onclick="toggleAnalyticsTxFilters()" style="font-size:12px;padding:4px 8px">⚙ Фильтр</button>
@@ -755,6 +794,11 @@ html.m .bar8{height:8px;background:var(--bg3);border-radius:4px;overflow:hidden;
         <div class="fg" style="flex:1;min-width:100px"><label class="fl" style="font-size:11px">Категория</label><select class="fi" id="an-filter-cat" onchange="renderAnalyticsTxs()" style="font-size:12px;padding:5px 8px"><option value="">Все категории</option></select></div>
         <div class="fg" style="flex:1;min-width:100px"><label class="fl" style="font-size:11px">Тип</label><select class="fi" id="an-filter-type" onchange="renderAnalyticsTxs()" style="font-size:12px;padding:5px 8px"><option value="">Все</option><option value="income">Доходы</option><option value="expense">Расходы</option><option value="transfer">Переводы</option></select></div>
       </div>
+    </div>
+    <div class="an-toolbar">
+      <div class="an-search"><svg class="ic"><use href="#i-search"/></svg><input id="an-q" type="search" placeholder="Поиск: название, категория, счёт" oninput="anSearch(this.value)" autocomplete="off"><button id="an-fbtn" onclick="openFilters()" aria-label="Фильтры"><svg class="ic"><use href="#i-adjustments-horizontal"/></svg></button></div>
+      <div id="an-fchips"></div>
+      <div id="an-fsum"></div>
     </div>
     <div id="an-txs"></div>
   </div>
@@ -905,7 +949,7 @@ html.m .bar8{height:8px;background:var(--bg3);border-radius:4px;overflow:hidden;
       </div>
       <div style="display:flex;justify-content:space-between;align-items:center">
         <span style="color:var(--text2)">Версия:</span>
-        <span style="color:var(--text2)">1.23.1</span>
+        <span style="color:var(--text2)">1.24.0</span>
       </div>
     </div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">
@@ -2232,7 +2276,7 @@ const _NAV_GROUPS={
   home:{title:'Главная',chips:[{l:'Главная',p:'dashboard'}]},
   money:{title:'Деньги',chips:[{l:'Счета',p:'accounts'},{l:'Долги',p:'debts',v:'loans'},{l:'Кредиты',p:'debts',v:'credits'},{l:'Платежи',p:'payments'}]},
   assets:{title:'Активы',chips:[{l:'Активы',p:'assets'},{l:'Рынок',p:'market'}]},
-  budget:{title:'Бюджет',chips:[{l:'Бюджет',p:'budget'},{l:'Прогноз',p:'forecast'},{l:'Аналитика',p:'analytics'}]},
+  budget:{title:'Бюджет',chips:[{l:'Бюджет',p:'budget'},{l:'Прогноз',p:'forecast'},{l:'Аналитика',p:'analytics',v:'stats'},{l:'Операции',p:'analytics',v:'ops'}]},
   more:{title:'Ещё',chips:[{l:'Настройки',p:'settings'},{l:'Сверка',p:'reconcile'}]}
 };
 let _debtsView='credits';
@@ -2242,15 +2286,21 @@ function _groupOfPage(p){
   return 'home';
 }
 function setDebtsView(v){
-  _debtsView=v;
+  _debtsView=v;_views.debts=v;
   if(!window._isM||!_isM()){document.querySelectorAll('.dsec-c,.dsec-l').forEach(e=>e.style.display='');return;}
   const c=v==='credits';
   document.querySelectorAll('.dsec-c').forEach(e=>e.style.display=c?'':'none');
   document.querySelectorAll('.dsec-l').forEach(e=>e.style.display=c?'none':'');
 }
+const _views={debts:'credits',analytics:'stats'};
+function setView(p,v){
+  _views[p]=v;
+  if(p==='debts'){setDebtsView(v);return;}
+  if(p==='analytics'){const pg=document.getElementById('page-analytics');if(pg){pg.classList.toggle('v-ops',v==='ops');pg.classList.toggle('v-stats',v!=='ops');}}
+}
 function _chipActive(c,page){
   if(c.p!==page)return false;
-  if(c.p==='debts')return c.v===_debtsView;
+  if(c.v)return c.v===_views[c.p];
   return true;
 }
 function _navSync(){
@@ -2274,7 +2324,7 @@ function _navSync(){
 function navChip(g,i){
   const c=_NAV_GROUPS[g].chips[i];
   _navGroup=g;
-  if(c.p==='debts')setDebtsView(c.v);
+  if(c.v)setView(c.p,c.v);
   const act=document.querySelector('.page.active');
   if(act&&act.id==='page-'+c.p){
     if(c.p==='debts'){renderCredits();renderLoans();renderCC();}
@@ -2286,7 +2336,7 @@ function navTo(g){
   _navGroup=g;
   const c=_NAV_GROUPS[g].chips[0];
   if(g==='money'&&document.querySelector('.page.active')&&_groupOfPage(document.querySelector('.page.active').id.replace('page-',''))==='money')return;
-  if(c.p==='debts')setDebtsView(c.v);
+  if(c.v)setView(c.p,c.v);
   const act=document.querySelector('.page.active');
   if(act&&act.id==='page-'+c.p){_navSync();return;}
   goPage(c.p,null);
@@ -2312,7 +2362,7 @@ function addSheetGo(t){
   }
   openTransfer(t);
 }
-document.addEventListener('DOMContentLoaded',()=>{if(_isM()){setDebtsView('credits');_navSync();perRender();}});
+document.addEventListener('DOMContentLoaded',()=>{if(_isM()){setDebtsView('credits');setView('analytics','stats');_navSync();perRender();}});
 
 
 // ===== v1.22 ИКОНКИ: эмодзи интерфейса -> линейные SVG =====
@@ -2642,6 +2692,156 @@ function placeQuick(){
 })();
 placeQuick();
 
+
+// ===== v1.24 ПОИСК, ФИЛЬТРЫ, СВАЙП, ОТМЕНА УДАЛЕНИЯ (мобильная версия) =====
+const _anF={q:'',type:'',cats:[],accs:[],min:'',max:''};
+function _anMatch(t){
+  if(_anF.type&&t.type!==_anF.type)return false;
+  if(_anF.cats.length&&!_anF.cats.includes(t.cat||''))return false;
+  if(_anF.accs.length&&!(_anF.accs.includes(t.accountId)||_anF.accs.includes(t.toAccountId)))return false;
+  if(_anF.min!==''||_anF.max!==''){
+    const r=toRUB(t.amount||0,t.currency||'RUB');
+    if(_anF.min!==''&&r<+_anF.min)return false;
+    if(_anF.max!==''&&r>+_anF.max)return false;
+  }
+  const q=_anF.q.trim().toLowerCase();
+  if(q){
+    const hay=[t.name,CAT_MAP_ALL[t.cat]||t.cat,t.accountId?accName(t.accountId):'',t.toAccountId?accName(t.toAccountId):'',String(t.amount)].join(' ').toLowerCase();
+    if(!q.split(/\s+/).every(w=>hay.includes(w)))return false;
+  }
+  return true;
+}
+function anSearch(v){_anF.q=v;renderAnalyticsTxs();}
+function _anActiveCount(){return (_anF.type?1:0)+(_anF.cats.length?1:0)+(_anF.accs.length?1:0)+((_anF.min!==''||_anF.max!=='')?1:0);}
+function anClear(k){
+  if(k==='type')_anF.type='';else if(k==='cats')_anF.cats=[];else if(k==='accs')_anF.accs=[];else if(k==='amt'){_anF.min='';_anF.max='';}
+  renderAnalyticsTxs();
+}
+function openFilters(){
+  const used=[...new Set(S.transactions.map(t=>t.cat).filter(Boolean))];
+  const typ=[['','Все'],['expense','Расходы'],['income','Доходы'],['transfer','Переводы']];
+  const chip=(on,fn,label)=>`<button class="${on?'on':''}" onclick="${fn}">${label}</button>`;
+  document.getElementById('flt-sheet').innerHTML=`<div class="grab"></div>
+    <div style="font-size:16px;font-weight:600">Фильтры</div>
+    <div style="font-size:12px;color:var(--text2);margin-top:2px">Период: ${perLabel().big} (меняется вверху экрана)</div>
+    <h4>Тип</h4><div class="chips">${typ.map(([v,l])=>chip(_anF.type===v,`fltType('${v}')`,l)).join('')}</div>
+    <h4>Категория</h4><div class="chips">${used.map(c=>chip(_anF.cats.includes(c),`fltTog('cats','${String(c).replace(/'/g,"\\'")}')`,(CAT_MAP_ALL[c]||c))).join('')}</div>
+    <h4>Счёт</h4><div class="chips">${S.accounts.map(a=>chip(_anF.accs.includes(a.id),`fltTog('accs','${a.id}')`,a.name)).join('')}</div>
+    <h4>Сумма в рублях</h4><div class="amt"><input class="fi" id="flt-min" type="number" inputmode="decimal" placeholder="от" value="${_anF.min}"><input class="fi" id="flt-max" type="number" inputmode="decimal" placeholder="до" value="${_anF.max}"></div>
+    <div class="acts"><button style="background:var(--bg3);color:var(--text)" onclick="fltReset()">Сбросить</button><button style="background:var(--fill);color:var(--on-fill)" onclick="fltApply()">Показать</button></div>`;
+  document.getElementById('flt-sheet-bg').classList.add('open');
+}
+function closeFilters(){document.getElementById('flt-sheet-bg').classList.remove('open');}
+function fltType(v){_anF.type=v;openFilters();}
+function fltTog(k,v){const a=_anF[k],i=a.indexOf(v);if(i>=0)a.splice(i,1);else a.push(v);_fltKeep();openFilters();}
+function _fltKeep(){const a=document.getElementById('flt-min'),b=document.getElementById('flt-max');if(a)_anF.min=a.value;if(b)_anF.max=b.value;}
+function fltReset(){_anF.type='';_anF.cats=[];_anF.accs=[];_anF.min='';_anF.max='';closeFilters();renderAnalyticsTxs();}
+function fltApply(){_fltKeep();closeFilters();renderAnalyticsTxs();}
+
+(function(){
+  const _ra=renderAnalyticsTxs;
+  renderAnalyticsTxs=function(){
+    _ra();
+    if(!_isM())return;
+    try{
+      const txs=getAnalyticsTxs();
+      const exp=txs.filter(t=>t.type==='expense').reduce((s,t)=>s+toRUB(t.amount,t.currency||'RUB'),0);
+      const inc=txs.filter(t=>t.type==='income').reduce((s,t)=>s+toRUB(t.amount,t.currency||'RUB'),0);
+      const n=txs.length;
+      const word=n%10===1&&n%100!==11?'операция':(n%10>=2&&n%10<=4&&(n%100<10||n%100>=20))?'операции':'операций';
+      const sum=document.getElementById('an-fsum');
+      if(sum)sum.textContent=n+' '+word+(exp?' · расходы '+fmt(Math.round(exp),'RUB'):'')+(inc?' · доходы '+fmt(Math.round(inc),'RUB'):'');
+      const ch=document.getElementById('an-fchips');
+      if(ch){
+        const names={expense:'Расходы',income:'Доходы',transfer:'Переводы'};
+        const parts=[];
+        if(_anF.type)parts.push(`<span onclick="anClear('type')">${names[_anF.type]} ✕</span>`);
+        if(_anF.cats.length)parts.push(`<span onclick="anClear('cats')">Категорий: ${_anF.cats.length} ✕</span>`);
+        if(_anF.accs.length)parts.push(`<span onclick="anClear('accs')">Счетов: ${_anF.accs.length} ✕</span>`);
+        if(_anF.min!==''||_anF.max!=='')parts.push(`<span onclick="anClear('amt')">Сумма ${_anF.min!==''?'от '+_anF.min:''} ${_anF.max!==''?'до '+_anF.max:''} ✕</span>`);
+        ch.innerHTML=parts.join('');
+      }
+      const fb=document.getElementById('an-fbtn');if(fb)fb.classList.toggle('on',_anActiveCount()>0);
+    }catch(e){console.error('an summary',e);}
+  };
+})();
+
+// --- отмена удаления ---
+let _undoFn=null,_undoT=null;
+function showUndo(msg,fn){
+  _undoFn=fn;
+  document.getElementById('undo-msg').textContent=msg;
+  document.getElementById('undo-bar').classList.add('show');
+  clearTimeout(_undoT);_undoT=setTimeout(hideUndo,6000);
+}
+function hideUndo(){document.getElementById('undo-bar').classList.remove('show');_undoFn=null;}
+async function undoRun(){const f=_undoFn;hideUndo();if(f){try{await f();}catch(e){console.error(e);}}}
+function _afterTxChange(){
+  [renderBudget,renderDashboard,renderAccounts,renderAnalytics].forEach(f=>{try{f();}catch(e){console.error(f.name,e);}});
+}
+async function swDel(id){
+  const tx=S.transactions.find(x=>x.id===id);if(!tx)return;
+  const snap=JSON.parse(JSON.stringify(tx));
+  _swCloseAll();
+  await del('transactions',id);
+  _afterTxChange();
+  showUndo('Операция удалена',async()=>{await save('transactions',snap);_afterTxChange();});
+}
+function swEdit(id){_swCloseAll();editTx(id);}
+
+// --- свайп по строке операции ---
+let _swOpen=null;
+function _swCloseAll(){if(_swOpen){const i=_swOpen.querySelector('.sw-inner');if(i)i.style.transform='';_swOpen=null;}}
+(function(){
+  const W=136;
+  let row=null,sx=0,sy=0,base=0,lock='',dx=0,inner=null;
+  function ensure(r){
+    if(r._sw)return r._sw;
+    const m=r.innerHTML.match(/editTx\('([^']+)'\)/);
+    if(!m)return null;
+    const id=m[1];
+    const inn=document.createElement('div');inn.className='sw-inner';
+    while(r.firstChild)inn.appendChild(r.firstChild);
+    r.appendChild(inn);
+    const act=document.createElement('div');act.className='sw-act';
+    act.innerHTML=`<button class="sw-e" onclick="swEdit('${id}')"><svg class="ic"><use href="#i-pencil"/></svg>Изменить</button><button class="sw-d" onclick="swDel('${id}')"><svg class="ic"><use href="#i-trash"/></svg>Удалить</button>`;
+    r.appendChild(act);r.classList.add('sw-row');
+    r._sw={id,inn};return r._sw;
+  }
+  document.addEventListener('touchstart',e=>{
+    if(!_isM())return;
+    const r=e.target.closest&&e.target.closest('#an-txs .txrow,#dash-txs .txrow');
+    if(!r||e.target.closest('.sw-act')){row=null;return;}
+    if(_swOpen&&_swOpen!==r)_swCloseAll();
+    const w=ensure(r);if(!w){row=null;return;}
+    row=r;inner=w.inn;const t=e.touches[0];sx=t.clientX;sy=t.clientY;lock='';dx=0;
+    base=_swOpen===r?-W:0;
+  },{passive:true});
+  document.addEventListener('touchmove',e=>{
+    if(!row)return;
+    const t=e.touches[0];const mx=t.clientX-sx,my=t.clientY-sy;
+    if(!lock){if(Math.abs(mx)>8&&Math.abs(mx)>Math.abs(my))lock='h';else if(Math.abs(my)>8)lock='v';}
+    if(lock==='h'){
+      e.preventDefault();dx=mx;
+      inner.classList.add('drag');
+      inner.style.transform=`translateX(${Math.max(-W,Math.min(0,base+mx))}px)`;
+    }
+  },{passive:false});
+  document.addEventListener('touchend',()=>{
+    if(!row)return;
+    const r=row;row=null;
+    inner.classList.remove('drag');
+    if(lock==='h'){
+      const pos=Math.max(-W,Math.min(0,base+dx));
+      if(pos<-W/2){inner.style.transform=`translateX(${-W}px)`;_swOpen=r;}
+      else{inner.style.transform='';if(_swOpen===r)_swOpen=null;}
+    }else if(!lock){
+      if(_swOpen===r){_swCloseAll();}
+      else{const id=r._sw&&r._sw.id;if(id)editTx(id);}
+    }
+  });
+})();
+
 // ===== SWIPE NAVIGATION =====
 (function(){
   let _swipeX=null,_swipeY=null,_swipeTime=null;
@@ -2655,7 +2855,7 @@ placeQuick();
     return i>=0?i:0;
   }
 
-  const NO_SWIPE_SEL='.nav,.tabs,.modal,.drawer,select,input,textarea,[data-no-swipe]';
+  const NO_SWIPE_SEL='.nav,.tabs,.modal,.drawer,select,input,textarea,[data-no-swipe],html.m .txrow';
   document.addEventListener('touchstart',e=>{
     // Свайп по верхнему меню — это только прокрутка меню, страницу не листаем
     if(e.target.closest&&e.target.closest(NO_SWIPE_SEL)){_swipeX=null;_swipeY=null;_swipeTime=null;return;}
@@ -6719,6 +6919,7 @@ function getAnalyticsTxs(){
     if(accF&&t.accountId!==accF)return false;
     if(catF&&t.cat!==catF)return false;
     if(typeF&&t.type!==typeF)return false;
+    if(window._isM&&_isM()&&!_anMatch(t))return false;
     return true;
   }).sort((a,b)=>{const dd=new Date(b.date)-new Date(a.date);return dd!==0?dd:(b.id>a.id?1:-1);});
 }
