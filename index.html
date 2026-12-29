@@ -271,6 +271,28 @@ body{padding-bottom:96px}
 .seg button.on{background:var(--fill);color:var(--on-fill)}
 .theme-chip{flex:1;min-height:40px;border:1px solid var(--border2);background:var(--bg3);color:var(--text2);border-radius:10px;font-size:13px;cursor:pointer}
 .theme-chip.on{background:var(--fill);color:var(--on-fill);border-color:var(--fill)}
+
+#per-bar{display:none;margin:10px 16px 0;max-width:688px}
+#per-bar.show{display:block}
+@media(min-width:760px){#per-bar{margin:10px auto 0}}
+#per-bar .seg5{display:grid;grid-template-columns:repeat(5,1fr);gap:4px}
+#per-bar .seg5 button{border:none;background:none;color:var(--text2);font-size:12px;min-height:34px;border-radius:8px;cursor:pointer}
+#per-bar .seg5 button.on{background:var(--accent-bg);color:var(--accent2);font-weight:600}
+#per-bar .per-nav{display:flex;justify-content:space-between;align-items:center;margin-top:8px;padding-top:8px;border-top:1px solid var(--border)}
+#per-bar .per-nav button{border:none;background:none;color:var(--text2);width:44px;height:40px;font-size:22px;cursor:pointer}
+#per-bar .per-lbl{text-align:center}
+#per-bar .per-lbl b{display:block;font-size:15px;font-weight:600}
+#per-bar .per-lbl span{font-size:11px;color:var(--text2)}
+#per-custom{display:none;gap:8px;margin-top:8px}
+#per-custom.show{display:flex}
+#page-budget>div:first-child>:not(.btn){display:none}
+.an-old{display:none!important}
+#page-forecast>.shdr{display:none}
+.sum-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:10px}
+.sum-tile{background:var(--bg3);border-radius:10px;padding:10px}
+.sum-tile .k{font-size:11px;color:var(--text2)}
+.sum-tile .v{font-size:16px;font-weight:600;margin-top:2px}
+.bar8{height:8px;background:var(--bg3);border-radius:4px;overflow:hidden;display:flex}
 </style>
 </head>
 <body>
@@ -576,6 +598,17 @@ body{padding-bottom:96px}
 </div>
 
 <!-- ===== BUDGET ===== -->
+<div id="per-bar" class="hcard">
+  <div class="seg5">
+    <button data-k="week" onclick="perSet('week')">Неделя</button>
+    <button data-k="month" onclick="perSet('month')">Месяц</button>
+    <button data-k="quarter" onclick="perSet('quarter')">Квартал</button>
+    <button data-k="year" onclick="perSet('year')">Год</button>
+    <button data-k="custom" onclick="perSet('custom')">Свой</button>
+  </div>
+  <div class="per-nav"><button onclick="perStep(-1)" aria-label="Предыдущий период">‹</button><div class="per-lbl"><b id="per-lbl"></b><span id="per-sub"></span></div><button onclick="perStep(1)" aria-label="Следующий период">›</button></div>
+  <div id="per-custom"><input type="date" class="fi" id="per-from" onchange="perCustom()"><input type="date" class="fi" id="per-to" onchange="perCustom()"></div>
+</div>
 <div id="page-budget" class="page">
   <div style="display:flex;align-items:center;gap:10px;margin-bottom:14px">
     <button class="ibtn" onclick="chMonth(-1)">◀</button>
@@ -617,8 +650,11 @@ body{padding-bottom:96px}
 
 <!-- ===== ANALYTICS ===== -->
 <div id="page-analytics" class="page">
+  <div class="hcard" id="an-summary"></div>
+  <div class="hcard" id="an-saved"></div>
+  <div class="hcard" id="an-debts" style="display:none"></div>
   <!-- Виджет "Период от зарплаты до зарплаты" -->
-  <div class="card" style="margin-bottom:14px">
+  <div class="card an-old" style="margin-bottom:14px">
     <div class="card-title" style="margin-bottom:10px">📅 Анализ периода</div>
     <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:12px">
       <div style="flex:1;min-width:110px">
@@ -632,7 +668,7 @@ body{padding-bottom:96px}
     </div>
     <div id="ap-result"></div>
   </div>
-  <div style="display:flex;align-items:center;gap:10px;margin-bottom:14px">
+  <div class="an-old" style="display:flex;align-items:center;gap:10px;margin-bottom:14px">
     <button class="ibtn" onclick="chAnalyticsMonth(-1)">◀</button>
     <span id="analytics-month-label" style="flex:1;text-align:center;font-weight:600;font-size:15px"></span>
     <button class="ibtn" onclick="chAnalyticsMonth(1)">▶</button>
@@ -644,7 +680,7 @@ body{padding-bottom:96px}
     </select>
   </div>
   <!-- Итоги -->
-  <div class="g3" style="margin-bottom:14px">
+  <div class="g3 an-old" style="margin-bottom:14px">
     <div class="stat"><div class="stat-label">Доходы</div><div class="stat-val c-green" id="an-income">0</div></div>
     <div class="stat"><div class="stat-label">Расходы</div><div class="stat-val c-red" id="an-expense">0</div></div>
     <div class="stat"><div class="stat-label">Баланс</div><div class="stat-val" id="an-balance">0</div></div>
@@ -837,7 +873,7 @@ body{padding-bottom:96px}
       </div>
       <div style="display:flex;justify-content:space-between;align-items:center">
         <span style="color:var(--text2)">Версия:</span>
-        <span style="color:var(--text2)">1.22.0</span>
+        <span style="color:var(--text2)">1.23.0</span>
       </div>
     </div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">
@@ -2229,6 +2265,7 @@ function navTo(g){
     if(name!=='debts'||true)_navGroup=_groupOfPage(name)===_navGroup?_navGroup:_groupOfPage(name);
     _g0(name,btn,dir);
     _navSync();
+    try{perVisible();if(_PER_PAGES.includes(name))perApply();}catch(e){console.error(e);}
   };
 })();
 function openAddSheet(){document.getElementById('add-sheet-bg').classList.add('open');}
@@ -2242,7 +2279,7 @@ function addSheetGo(t){
   }
   openTransfer(t);
 }
-document.addEventListener('DOMContentLoaded',()=>{setDebtsView('credits');_navSync();});
+document.addEventListener('DOMContentLoaded',()=>{setDebtsView('credits');_navSync();perRender();});
 
 
 // ===== v1.22 ИКОНКИ: эмодзи интерфейса -> линейные SVG =====
@@ -2386,6 +2423,171 @@ function renderHome(){
 (function(){
   const _rd0=renderDashboard;
   renderDashboard=function(){_rd0();try{renderHome();}catch(e){console.error('renderHome',e);}};
+})();
+
+
+// ===== v1.23 ОБЩИЙ ПЕРИОД (Бюджет · Прогноз · Аналитика) =====
+const PER={kind:'month',a:new Date(),from:'',to:''};
+const _PER_PAGES=['budget','forecast','analytics'];
+const _MON=['янв.','фев.','мар.','апр.','мая','июн.','июл.','авг.','сен.','окт.','ноя.','дек.'];
+const _MONF=['Январь','Февраль','Март','Апрель','Май','Июнь','Июль','Август','Сентябрь','Октябрь','Ноябрь','Декабрь'];
+function _pd(ymd){const[y,m,d]=ymd.split('-').map(Number);return new Date(y,m-1,d);}
+function _pfmt(d){return d.getDate()+' '+_MON[d.getMonth()];}
+function perRange(){
+  const a=PER.a,y=a.getFullYear(),m=a.getMonth();
+  let f,t;
+  if(PER.kind==='week'){const dow=(a.getDay()+6)%7;f=new Date(y,m,a.getDate()-dow);t=new Date(y,m,a.getDate()-dow+6);}
+  else if(PER.kind==='quarter'){const q=Math.floor(m/3)*3;f=new Date(y,q,1);t=new Date(y,q+3,0);}
+  else if(PER.kind==='year'){f=new Date(y,0,1);t=new Date(y,11,31);}
+  else if(PER.kind==='custom'){f=PER.from?_pd(PER.from):new Date(y,m,1);t=PER.to?_pd(PER.to):new Date(y,m+1,0);if(t<f)t=f;}
+  else{f=new Date(y,m,1);t=new Date(y,m+1,0);}
+  return{f,t,fs:_ymd(f),ts:_ymd(t)};
+}
+function perSet(k){
+  if(k==='custom'&&PER.kind!=='custom'){const r=perRange();PER.from=r.fs;PER.to=r.ts;}
+  PER.kind=k;perApply();
+}
+function perStep(d){
+  const a=PER.a;
+  if(PER.kind==='week')PER.a=new Date(a.getFullYear(),a.getMonth(),a.getDate()+7*d);
+  else if(PER.kind==='quarter')PER.a=new Date(a.getFullYear(),a.getMonth()+3*d,1);
+  else if(PER.kind==='year')PER.a=new Date(a.getFullYear()+d,0,1);
+  else if(PER.kind==='custom'){
+    const r=perRange();const days=Math.round((r.t-r.f)/86400000)+1;
+    PER.from=_ymd(new Date(r.f.getFullYear(),r.f.getMonth(),r.f.getDate()+days*d));
+    PER.to=_ymd(new Date(r.t.getFullYear(),r.t.getMonth(),r.t.getDate()+days*d));
+  }else PER.a=new Date(a.getFullYear(),a.getMonth()+d,1);
+  perApply();
+}
+function perCustom(){
+  const f=document.getElementById('per-from').value,t=document.getElementById('per-to').value;
+  if(f)PER.from=f;if(t)PER.to=t;
+  if(PER.from&&PER.to&&PER.to<PER.from)PER.to=PER.from;
+  perApply();
+}
+function perLabel(){
+  const r=perRange();
+  let big;
+  if(PER.kind==='month')big=_MONF[r.f.getMonth()]+' '+r.f.getFullYear();
+  else if(PER.kind==='quarter')big=(Math.floor(r.f.getMonth()/3)+1)+' квартал '+r.f.getFullYear();
+  else if(PER.kind==='year')big=String(r.f.getFullYear());
+  else big=_pfmt(r.f)+' – '+_pfmt(r.t);
+  return{big,sub:PER.kind==='month'||PER.kind==='quarter'||PER.kind==='year'?_pfmt(r.f)+' – '+_pfmt(r.t):(r.f.getFullYear()+(r.t.getFullYear()!==r.f.getFullYear()?'–'+r.t.getFullYear():''))};
+}
+function perApply(){
+  const r=perRange();
+  window._perRange={f:r.fs,t:r.ts};
+  // Бюджет: считает по месяцу/кварталу/году
+  const bk=['month','quarter','year'].includes(PER.kind)?PER.kind:'month';
+  curYear=r.f.getFullYear();curMonth=bk==='year'?0:bk==='quarter'?Math.floor(r.f.getMonth()/3)*3:r.f.getMonth();
+  const bs=document.getElementById('budget-period');if(bs)bs.value=bk;
+  // Аналитика
+  analyticsYear=r.f.getFullYear();analyticsMonth=curMonth;
+  const as=document.getElementById('analytics-period');if(as)as.value=bk;
+  // Прогноз
+  const ff=document.getElementById('fc-date-from'),ft=document.getElementById('fc-date');
+  if(ff)ff.value=r.fs;if(ft)ft.value=r.ts;
+  perRender();
+  const act=document.querySelector('.page.active');
+  const pg=act?act.id.replace('page-',''):'';
+  try{
+    if(pg==='budget')renderBudget();
+    else if(pg==='analytics')renderAnalytics();
+    else if(pg==='forecast')renderForecast();
+  }catch(e){console.error('perApply',e);}
+}
+function perRender(){
+  const bar=document.getElementById('per-bar');if(!bar)return;
+  bar.querySelectorAll('.seg5 button').forEach(b=>b.classList.toggle('on',b.dataset.k===PER.kind));
+  const l=perLabel();
+  document.getElementById('per-lbl').textContent=l.big;
+  document.getElementById('per-sub').textContent=l.sub;
+  const c=document.getElementById('per-custom');c.classList.toggle('show',PER.kind==='custom');
+  if(PER.kind==='custom'){document.getElementById('per-from').value=PER.from;document.getElementById('per-to').value=PER.to;}
+}
+function perVisible(){
+  const act=document.querySelector('.page.active');
+  const pg=act?act.id.replace('page-',''):'';
+  const bar=document.getElementById('per-bar');
+  if(bar)bar.classList.toggle('show',_PER_PAGES.includes(pg));
+  return pg;
+}
+
+// ===== v1.23 ИТОГИ ПЕРИОДА, НАКОПЛЕНО, ДОЛГИ =====
+function _endKind(id){
+  if(!id)return null;
+  if(id.startsWith('asset:')){
+    const a=(S.assets||[]).find(x=>x.id===id.slice(6));
+    if(!a)return null;
+    if(a.assetType==='deposit')return 'dep'; // «накопительные» (savings) — рабочие деньги, в накопления не входят
+    if(a.assetType==='broker'||(a.assetType||'').startsWith('invest'))return 'mkt';
+    return null;
+  }
+  // обычные счета (в т.ч. «Накопительный счёт» типа TBC, которым пользуются каждый день) не считаются накоплением
+  if((S.accounts||[]).some(x=>x.id===id))return null;
+  return _endKind('asset:'+id);
+}
+function renderAnSummary(){
+  const box=document.getElementById('an-summary');if(!box)return;
+  const r=perRange();
+  const txs=S.transactions.filter(t=>t.date>=r.fs&&t.date<=r.ts);
+  const inc=txs.filter(t=>t.type==='income').reduce((s,t)=>s+toRUB(t.amount,t.currency||'RUB'),0);
+  const exp=txs.filter(t=>t.type==='expense').reduce((s,t)=>s+toRUB(t.amount,t.currency||'RUB'),0);
+  const sv={dep:0,mkt:0};
+  txs.filter(t=>t.type==='transfer').forEach(t=>{
+    const a=toRUB(t.amount,t.currency||'RUB');
+    const to=_endKind(t.toAccountId),fr=_endKind(t.accountId);
+    if(to)sv[to]+=a;
+    if(fr)sv[fr]-=a;
+  });
+  const saved=sv.dep+sv.mkt;
+  const left=inc-exp;
+  const title={week:'Итоги недели',month:'Итоги месяца',quarter:'Итоги квартала',year:'Итоги года',custom:'Итоги периода'}[PER.kind];
+  const F=v=>fmt(Math.round(Math.abs(v)),'RUB');
+  box.innerHTML=`<div class="h-top"><b style="font-size:14px">${title}</b><span class="h-cap">${perLabel().big}</span></div>
+    <div class="sum-grid">
+      <div class="sum-tile"><div class="k">Доходы</div><div class="v" style="color:var(--green)">+${F(inc)}</div></div>
+      <div class="sum-tile"><div class="k">Расходы</div><div class="v">${F(exp)}</div></div>
+      <div class="sum-tile"><div class="k">Накоплено</div><div class="v">${saved<0?'−':''}${F(saved)}</div></div>
+      <div class="sum-tile"><div class="k">Осталось</div><div class="v" style="color:${left>=0?'var(--green)':'var(--red)'}">${left<0?'−':'+'}${F(left)}</div></div>
+    </div>
+    <div class="h-sub" style="margin-top:10px">${saved<0?'Из накоплений снято '+F(saved):inc>0?'Накоплено '+Math.round(saved/inc*100)+'% от доходов периода':'Доходов за период нет'}</div>`;
+  const sb=document.getElementById('an-saved');
+  if(sb){
+    const tot=Math.abs(sv.dep)+Math.abs(sv.mkt);
+    if(!tot){sb.style.display='none';}
+    else{
+      sb.style.display='';
+      const pd=Math.round(Math.abs(sv.dep)/tot*100);
+      sb.innerHTML=`<div class="h-top"><b style="font-size:14px">Накоплено за период</b></div>
+        <div class="h-big" style="font-size:24px">${saved<0?'−':'+'}${F(saved)}</div>
+        <div class="bar8" style="margin-top:8px"><div style="width:${pd}%;background:var(--green)"></div><div style="width:${100-pd}%;background:var(--accent)"></div></div>
+        <div class="h-end" style="border:none;padding-top:8px;margin-top:0"><span><span class="dot" style="background:var(--green)"></span> Вклады ${sv.dep<0?'−':''}${F(sv.dep)}</span><span><span class="dot" style="background:var(--accent)"></span> Рынок ${sv.mkt<0?'−':''}${F(sv.mkt)}</span></div>`;
+    }
+  }
+  // долги
+  const db=document.getElementById('an-debts');
+  if(db){
+    const cr=S.credits.reduce((s,c)=>s+toRUB(c.balance||0,c.currency||'RUB'),0);
+    const cc=(S.creditCards||[]).reduce((s,c)=>s+toRUB(c.debt||0,c.currency||'RUB'),0);
+    const ln=S.loans.reduce((s,l)=>s+toRUB(l.amount||0,l.currency||'UZS'),0);
+    const rest=cr+cc+ln;
+    const paid=txs.filter(t=>t.type==='expense'&&t.debtId).reduce((s,t)=>s+toRUB(t.amount,t.currency||'RUB'),0);
+    if(rest<=0&&paid<=0){db.style.display='none';}
+    else{
+      db.style.display='';
+      const pct=rest+paid>0?Math.round(paid/(rest+paid)*100):0;
+      const row=(n,v)=>v>0?`<div class="h-end" style="border:none;margin:0;padding:6px 0"><span>${n}</span><b style="font-size:14px;color:var(--text)">${F(v)}</b></div>`:'';
+      db.innerHTML=`<div class="h-top"><b style="font-size:14px">Долги</b><span class="h-cap">за период погашено ${pct}%</span></div>
+        <div class="bar8" style="margin-top:10px"><div style="width:${pct}%;background:var(--green)"></div></div>
+        <div class="h-end" style="border:none;margin-top:6px;padding-top:0"><span>погашено <b style="font-size:14px;color:var(--text)">${F(paid)}</b></span><span>осталось <b style="font-size:14px;color:var(--text)">${F(rest)}</b></span></div>
+        <div style="border-top:1px solid var(--border);margin-top:6px;padding-top:4px">${row('Кредиты',cr)}${row('Кредитные карты',cc)}${row('Займы',ln)}</div>`;
+    }
+  }
+}
+(function(){
+  const _ra=renderAnalytics;
+  renderAnalytics=function(){_ra();try{renderAnSummary();}catch(e){console.error('renderAnSummary',e);}};
 })();
 
 // ===== SWIPE NAVIGATION =====
@@ -6448,7 +6650,8 @@ function getAnalyticsTxs(){
     const d=new Date(t.date);
     const y=d.getFullYear(),m=d.getMonth();
     let inPeriod=false;
-    if(period==='month') inPeriod=m===analyticsMonth&&y===analyticsYear;
+    if(window._perRange) inPeriod=t.date>=window._perRange.f&&t.date<=window._perRange.t;
+    else if(period==='month') inPeriod=m===analyticsMonth&&y===analyticsYear;
     else if(period==='quarter'){
       const qStart=Math.floor(analyticsMonth/3)*3;
       inPeriod=y===analyticsYear&&m>=qStart&&m<qStart+3;
