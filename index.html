@@ -7,6 +7,9 @@
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#f3f3f1" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#121212" media="(prefers-color-scheme: dark)">
+<script>(function(){var de=document.documentElement;function isM(){try{if(window.Capacitor&&window.Capacitor.isNativePlatform&&window.Capacitor.isNativePlatform())return true}catch(e){}return window.matchMedia("(max-width: 760px)").matches||window.matchMedia("(pointer: coarse)").matches}
+var m=isM();window._isM=function(){return de.classList.contains("m")};if(m)de.classList.add("m");
+window.addEventListener("resize",function(){var n=isM();if(n!==de.classList.contains("m")){location.reload()}})})();</script>
 <script>try{var _t=localStorage.getItem("theme");if(_t==="light"||_t==="dark")document.documentElement.dataset.theme=_t}catch(e){}</script>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -14,6 +17,18 @@
 <title>Мои финансы</title>
 <style>
 :root{
+  --bg:#08080f;--bg2:#111118;--bg3:#1a1a26;--bg4:#22222e;
+  --border:#2a2a3a;--border2:#333345;
+  --text:#eeeef5;--text2:#8888a8;--text3:#55556a;
+  --green:#34d399;--green-bg:rgba(52,211,153,.1);--green-border:rgba(52,211,153,.2);
+  --red:#f87171;--red-bg:rgba(248,113,113,.1);--red-border:rgba(248,113,113,.2);
+  --blue:#60a5fa;--blue-bg:rgba(96,165,250,.1);--blue-border:rgba(96,165,250,.2);
+  --yellow:#fbbf24;--yellow-bg:rgba(251,191,36,.1);--yellow-border:rgba(251,191,36,.2);--orange:#f97316;--orange-bg:rgba(249,115,22,.1);--orange-border:rgba(249,115,22,.25);
+  --purple:#a78bfa;--purple-bg:rgba(167,139,250,.1);--purple-border:rgba(167,139,250,.2);
+  --accent:#6366f1;--accent2:#818cf8;--accent-bg:rgba(99,102,241,.15);--accent-glow:rgba(99,102,241,.4);
+  --r:14px;--r2:10px;
+}
+html.m{
   --bg:#f3f3f1;--bg2:#ffffff;--bg3:#f1f1ef;--bg4:#e7e7e4;
   --border:rgba(0,0,0,.09);--border2:rgba(0,0,0,.16);
   --text:#1b1b1b;--text2:#5c5c5c;--text3:#8c8c8c;
@@ -26,8 +41,9 @@
   --fill:#1b1b1b;--on-fill:#ffffff;
   --r:12px;--r2:10px;
   color-scheme:light dark;
+  --m-gbg:var(--green-bg);--m-rbg:var(--red-bg);--m-bbg:var(--blue-bg);--m-pbg:var(--purple-bg);--m-bg2:var(--bg2);--m-t2:var(--text2);--m-yellow:var(--yellow);--m-red:var(--red);
 }
-@media (prefers-color-scheme: dark){:root:not([data-theme=light]){
+@media (prefers-color-scheme: dark){html.m:not([data-theme=light]){
   --bg:#121212;--bg2:#1c1c1c;--bg3:#262626;--bg4:#303030;
   --border:rgba(255,255,255,.09);--border2:rgba(255,255,255,.16);
   --text:#ececec;--text2:#a3a3a3;--text3:#737373;
@@ -39,7 +55,7 @@
   --accent:#4f7fe8;--accent2:#8fb0ff;--accent-bg:rgba(79,127,232,.16);--accent-glow:rgba(79,127,232,.3);
   --fill:#ececec;--on-fill:#141414;
 }}
-:root[data-theme=dark]{
+html.m[data-theme=dark]{
   --bg:#121212;--bg2:#1c1c1c;--bg3:#262626;--bg4:#303030;
   --border:rgba(255,255,255,.09);--border2:rgba(255,255,255,.16);
   --text:#ececec;--text2:#a3a3a3;--text3:#737373;
@@ -53,7 +69,7 @@
 }
 *{box-sizing:border-box;margin:0;padding:0;}
 body{background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,'Segoe UI','Inter',sans-serif;min-height:100vh;padding-bottom:80px;-webkit-font-smoothing:antialiased;}
-.nav{display:flex;background:var(--bg2);border-bottom:1px solid var(--border);overflow-x:auto;scrollbar-width:none;position:sticky;top:0;z-index:100;backdrop-filter:blur(12px);}
+.nav{display:flex;background:var(--m-bg2,rgba(17,17,24,.97));border-bottom:1px solid var(--border);overflow-x:auto;scrollbar-width:none;position:sticky;top:0;z-index:100;backdrop-filter:blur(12px);}
 .nav::-webkit-scrollbar{display:none;}
 .nb{flex:0 0 auto;padding:15px 16px;font-size:13px;font-weight:500;color:var(--text2);border:none;background:none;cursor:pointer;white-space:nowrap;border-bottom:2px solid transparent;transition:color .2s;}
 .nb:hover{color:var(--text);}
@@ -168,7 +184,7 @@ body{background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSy
 .mcard{background:var(--bg3);border:1px solid var(--border);border-radius:11px;padding:14px;margin-bottom:9px;}
 .mcard-title{font-weight:600;font-size:14px;margin-bottom:5px;}
 .mcard-desc{font-size:12px;color:var(--text2);line-height:1.5;}
-.rate-badge{position:fixed;top:54px;right:12px;z-index:99;background:var(--bg2);border:1px solid var(--border2);border-radius:9px;padding:5px 10px;font-size:11px;color:var(--text2);display:flex;gap:5px;align-items:center;backdrop-filter:blur(8px);cursor:pointer;}
+.rate-badge{position:fixed;top:54px;right:12px;z-index:99;background:var(--m-bg2,rgba(26,26,38,.92));border:1px solid var(--border2);border-radius:9px;padding:5px 10px;font-size:11px;color:var(--text2);display:flex;gap:5px;align-items:center;backdrop-filter:blur(8px);cursor:pointer;}
 .rate-badge span{color:var(--yellow);font-weight:700;}
 .rate-edit{background:var(--bg3);border:1px solid var(--accent);border-radius:6px;padding:3px 6px;color:var(--text);font-size:12px;width:56px;outline:none;text-align:center;}
 .at-badge{font-size:10px;padding:2px 7px;border-radius:6px;background:var(--bg4);color:var(--text2);margin-left:4px;border:1px solid var(--border);}
@@ -186,113 +202,114 @@ body{background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSy
 #detail-drawer{display:none}
 #detail-drawer.open{display:flex;transform:translateY(0)!important}
 
-/* ===== v1.21 навигация ===== */
-.nav{display:none!important}
-:root{--chrome-h:48px}
-body:not([data-pg=dashboard]) .rate-badge,body:not([data-pg=dashboard]) #sync-status{display:none!important}
-.rate-badge,#sync-status{position:static!important;margin:8px 16px 0!important;max-width:720px;display:flex}
-@media(min-width:760px){.rate-badge,#sync-status{margin:8px auto 0!important}}
-.rate-badge #rate-txt{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1;min-width:0}
-#rate-editor{top:calc(var(--chrome-h) + 36px)!important}
-.fab{display:none!important}
-body{padding-bottom:96px}
-#topbar{position:sticky;top:0;z-index:100;height:48px;display:flex;align-items:center;justify-content:space-between;padding:0 14px;background:var(--bg2);border-bottom:1px solid var(--border);backdrop-filter:blur(12px)}
-#topbar .tb-title{font-size:16px;font-weight:600}
-#topbar .tb-btn{width:40px;height:40px;border:none;background:none;color:var(--text2);font-size:20px;cursor:pointer;border-radius:10px}
-#topbar .tb-btn.on{color:var(--accent2);background:var(--accent-bg)}
-#subnav{position:sticky;top:48px;z-index:99;display:none;gap:8px;overflow-x:auto;scrollbar-width:none;padding:8px 14px;background:var(--bg2);border-bottom:1px solid var(--border)}
-#subnav::-webkit-scrollbar{display:none}
-#subnav.show{display:flex}
-#subnav .chip{flex:0 0 auto;min-height:36px;padding:0 16px;border-radius:18px;border:none;background:var(--bg3);color:var(--text2);font-size:13px;font-weight:500;cursor:pointer;white-space:nowrap}
-#subnav .chip.on{background:var(--accent);color:#fff}
-#bnav{position:fixed;left:0;right:0;bottom:0;z-index:140;display:grid;grid-template-columns:repeat(5,1fr);align-items:end;background:var(--bg2);border-top:1px solid var(--border);padding:6px 4px calc(8px + env(safe-area-inset-bottom));backdrop-filter:blur(12px)}
-#bnav .bn{border:none;background:none;color:var(--text3);font-size:11px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:2px;min-height:46px;justify-content:center}
-#bnav .bn .bi{display:block;font-size:24px;line-height:1}
-#bnav .bn .bi .ic{width:24px;height:24px;vertical-align:baseline}
-#bnav .bn.on{color:var(--accent2)}
-#bnav .bn-plus{width:54px;height:54px;border-radius:50%;margin:-26px auto 0;border:4px solid var(--bg);background:linear-gradient(135deg,var(--accent),#8b5cf6);color:#fff;font-size:28px;cursor:pointer;display:flex;align-items:center;justify-content:center;box-shadow:0 4px 20px var(--accent-glow)}
-#add-sheet-bg{display:none;position:fixed;inset:0;z-index:300;background:rgba(0,0,0,.55)}
-#add-sheet-bg.open{display:block}
-#add-sheet{position:absolute;left:0;right:0;bottom:0;background:var(--bg2);border-radius:20px 20px 0 0;padding:10px 16px calc(18px + env(safe-area-inset-bottom));max-width:720px;margin:0 auto}
-#add-sheet .grab{width:38px;height:4px;border-radius:2px;background:var(--border2);margin:0 auto 12px}
-#add-sheet .as-title{font-size:15px;font-weight:600;margin-bottom:12px}
-#add-sheet .as-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-#add-sheet .as-btn{border:none;border-radius:14px;padding:14px 8px;min-height:68px;font-size:14px;font-weight:500;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:4px}
-#add-sheet .as-btn span{font-size:22px}
-#add-sheet .as-wide{grid-column:1/3;flex-direction:row;justify-content:center;gap:10px;min-height:52px;background:var(--bg3);color:var(--text)}
-
-/* ===== v1.22 плоский стиль, иконки, главная ===== */
-.ic{width:1.15em;height:1.15em;vertical-align:-.2em;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex-shrink:0}
-.dot{display:inline-block;width:.6em;height:.6em;border-radius:50%;vertical-align:.05em}
-.card{border-radius:12px;padding:14px;box-shadow:none}
-.card::before,.stat::before{display:none!important}
-.card-title{font-size:14px;font-weight:600;color:var(--text);text-transform:none;letter-spacing:0;margin-bottom:12px}
-.stat{border-radius:10px;border-color:transparent}
-.btn{background:var(--accent);box-shadow:none;border-radius:10px;font-weight:500}
-.btn-ghost,.btn-red{box-shadow:none}
-.qbtn,.fab-main{background:var(--accent);box-shadow:none}
-.tabs{border-radius:12px;border-color:transparent}
-.tab.active{box-shadow:none}
-.mbg,.modal-backdrop,.confirm-bg{backdrop-filter:none;background:rgba(0,0,0,.45)}
-.modal,.confirm-box{box-shadow:none}
-.fl{text-transform:none;font-weight:500;letter-spacing:0}
-.rate-badge,#sync-status{backdrop-filter:none!important}
-[style*="linear-gradient"]{background:var(--bg2)!important;border-color:var(--border)!important}
-.item,.txrow{border-bottom-color:var(--border)}
-.ibtn{min-height:34px;min-width:34px}
-#topbar,#bnav{backdrop-filter:none!important}
-#bnav .bn-plus{background:var(--fill)!important;color:var(--on-fill);box-shadow:none}
-#subnav .chip.on{background:var(--fill);color:var(--on-fill)}
-#subnav,#topbar{background:var(--bg2)!important}
-#topbar .tb-btn{font-size:22px}
-#add-sheet-bg{backdrop-filter:none}
-#add-sheet .as-btn span{font-size:22px}
-.hcard{background:var(--bg2);border:1px solid var(--border);border-radius:12px;padding:14px;margin-bottom:12px}
-.h-cap{font-size:12px;color:var(--text2)}
-.h-top{display:flex;justify-content:space-between;align-items:center;gap:8px}
-.h-big{font-size:32px;font-weight:600;letter-spacing:-.5px;line-height:1.2;margin:4px 0 2px}
-.h-sub{font-size:12px;color:var(--text2)}
-.h-end{display:flex;justify-content:space-between;align-items:baseline;margin-top:12px;padding-top:10px;border-top:1px solid var(--border);font-size:12px;color:var(--text2)}
-.h-end b{font-size:15px;font-weight:600}
-.h-break{margin-top:10px;padding-top:8px;border-top:1px solid var(--border);font-size:13px}
-.h-break div{display:flex;justify-content:space-between;padding:4px 0}
-.h-break small{display:block;color:var(--text3);font-size:11px;margin-top:4px}
-.h-sec{display:flex;justify-content:space-between;align-items:baseline;margin:4px 4px 8px;font-size:14px;font-weight:600}
-.h-sec a{font-size:13px;font-weight:400;color:var(--accent2);cursor:pointer}
-.h-row{display:flex;align-items:center;gap:12px;padding:11px 0;border-bottom:1px solid var(--border);min-height:56px}
-.h-row:first-child{padding-top:0}.h-row:last-child{border-bottom:none;padding-bottom:0}
-.h-ic{width:36px;height:36px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:18px;flex:0 0 auto}
-.h-mid{flex:1;min-width:0}
-.h-name{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.h-note{font-size:12px;color:var(--text2)}
-.h-amt{font-size:14px;font-weight:600;white-space:nowrap}
-.seg{display:inline-flex;background:var(--bg3);border-radius:16px;padding:2px}
-.seg button{border:none;background:none;color:var(--text2);font-size:13px;padding:5px 12px;border-radius:14px;min-height:30px;cursor:pointer}
-.seg button.on{background:var(--fill);color:var(--on-fill)}
-.theme-chip{flex:1;min-height:40px;border:1px solid var(--border2);background:var(--bg3);color:var(--text2);border-radius:10px;font-size:13px;cursor:pointer}
-.theme-chip.on{background:var(--fill);color:var(--on-fill);border-color:var(--fill)}
-
-#per-bar{display:none;margin:10px 16px 0;max-width:688px}
-#per-bar.show{display:block}
-@media(min-width:760px){#per-bar{margin:10px auto 0}}
-#per-bar .seg5{display:grid;grid-template-columns:repeat(5,1fr);gap:4px}
-#per-bar .seg5 button{border:none;background:none;color:var(--text2);font-size:12px;min-height:34px;border-radius:8px;cursor:pointer}
-#per-bar .seg5 button.on{background:var(--accent-bg);color:var(--accent2);font-weight:600}
-#per-bar .per-nav{display:flex;justify-content:space-between;align-items:center;margin-top:8px;padding-top:8px;border-top:1px solid var(--border)}
-#per-bar .per-nav button{border:none;background:none;color:var(--text2);width:44px;height:40px;font-size:22px;cursor:pointer}
-#per-bar .per-lbl{text-align:center}
-#per-bar .per-lbl b{display:block;font-size:15px;font-weight:600}
-#per-bar .per-lbl span{font-size:11px;color:var(--text2)}
-#per-custom{display:none;gap:8px;margin-top:8px}
-#per-custom.show{display:flex}
-#page-budget>div:first-child>:not(.btn){display:none}
-.an-old{display:none!important}
-#page-forecast>.shdr{display:none}
-.sum-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:10px}
-.sum-tile{background:var(--bg3);border-radius:10px;padding:10px}
-.sum-tile .k{font-size:11px;color:var(--text2)}
-.sum-tile .v{font-size:16px;font-weight:600;margin-top:2px}
-.bar8{height:8px;background:var(--bg3);border-radius:4px;overflow:hidden;display:flex}
+/* ===== мобильная версия (html.m): новый стиль; на компьютере остаётся прежний вид ===== */
+#topbar,#subnav,#bnav,#add-sheet-bg,#per-bar,#home-new,#an-summary,#an-saved,#an-debts,.theme-card{display:none}
+html.m #home-new,html.m #an-summary,html.m #an-saved,html.m #an-debts,html.m .theme-card{display:block}
+html.m .legacy-home{display:none}
+html.m .nav{display:none!important}
+html.m{--chrome-h:48px}
+html.m body:not([data-pg=dashboard]) .rate-badge,html.m body:not([data-pg=dashboard]) #sync-status{display:none!important}
+html.m .rate-badge,html.m #sync-status{position:static!important;margin:8px 16px 0!important;max-width:720px;display:flex}
+@media(min-width:760px){html.m .rate-badge,html.m #sync-status{margin:8px auto 0!important}}
+html.m .rate-badge #rate-txt{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1;min-width:0}
+html.m #rate-editor{top:calc(var(--chrome-h) + 36px)!important}
+html.m .fab{display:none!important}
+html.m body{padding-bottom:96px}
+html.m #topbar{position:sticky;top:0;z-index:100;height:48px;display:flex;align-items:center;justify-content:space-between;padding:0 14px;background:var(--bg2);border-bottom:1px solid var(--border);backdrop-filter:blur(12px)}
+html.m #topbar .tb-title{font-size:16px;font-weight:600}
+html.m #topbar .tb-btn{width:40px;height:40px;border:none;background:none;color:var(--text2);font-size:20px;cursor:pointer;border-radius:10px}
+html.m #topbar .tb-btn.on{color:var(--accent2);background:var(--accent-bg)}
+html.m #subnav{position:sticky;top:48px;z-index:99;display:none;gap:8px;overflow-x:auto;scrollbar-width:none;padding:8px 14px;background:var(--bg2);border-bottom:1px solid var(--border)}
+html.m #subnav::-webkit-scrollbar{display:none}
+html.m #subnav.show{display:flex}
+html.m #subnav .chip{flex:0 0 auto;min-height:36px;padding:0 16px;border-radius:18px;border:none;background:var(--bg3);color:var(--text2);font-size:13px;font-weight:500;cursor:pointer;white-space:nowrap}
+html.m #subnav .chip.on{background:var(--accent);color:#fff}
+html.m #bnav{position:fixed;left:0;right:0;bottom:0;z-index:140;display:grid;grid-template-columns:repeat(5,1fr);align-items:end;background:var(--bg2);border-top:1px solid var(--border);padding:6px 4px calc(8px + env(safe-area-inset-bottom));backdrop-filter:blur(12px)}
+html.m #bnav .bn{border:none;background:none;color:var(--text3);font-size:11px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:2px;min-height:46px;justify-content:center}
+html.m #bnav .bn .bi{display:block;font-size:24px;line-height:1}
+html.m #bnav .bn .bi .ic{width:24px;height:24px;vertical-align:baseline}
+html.m #bnav .bn.on{color:var(--accent2)}
+html.m #bnav .bn-plus{width:54px;height:54px;border-radius:50%;margin:-26px auto 0;border:4px solid var(--bg);background:linear-gradient(135deg,var(--accent),#8b5cf6);color:#fff;font-size:28px;cursor:pointer;display:flex;align-items:center;justify-content:center;box-shadow:0 4px 20px var(--accent-glow)}
+html.m #add-sheet-bg{display:none;position:fixed;inset:0;z-index:300;background:rgba(0,0,0,.55)}
+html.m #add-sheet-bg.open{display:block}
+html.m #add-sheet{position:absolute;left:0;right:0;bottom:0;background:var(--bg2);border-radius:20px 20px 0 0;padding:10px 16px calc(18px + env(safe-area-inset-bottom));max-width:720px;margin:0 auto}
+html.m #add-sheet .grab{width:38px;height:4px;border-radius:2px;background:var(--border2);margin:0 auto 12px}
+html.m #add-sheet .as-title{font-size:15px;font-weight:600;margin-bottom:12px}
+html.m #add-sheet .as-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+html.m #add-sheet .as-btn{border:none;border-radius:14px;padding:14px 8px;min-height:68px;font-size:14px;font-weight:500;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:4px}
+html.m #add-sheet .as-btn span{font-size:22px}
+html.m #add-sheet .as-wide{grid-column:1/3;flex-direction:row;justify-content:center;gap:10px;min-height:52px;background:var(--bg3);color:var(--text)}
+html.m .ic{width:1.15em;height:1.15em;vertical-align:-.2em;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex-shrink:0}
+html.m .dot{display:inline-block;width:.6em;height:.6em;border-radius:50%;vertical-align:.05em}
+html.m .card{border-radius:12px;padding:14px;box-shadow:none}
+html.m .card::before,html.m .stat::before{display:none!important}
+html.m .card-title{font-size:14px;font-weight:600;color:var(--text);text-transform:none;letter-spacing:0;margin-bottom:12px}
+html.m .stat{border-radius:10px;border-color:transparent}
+html.m .btn{background:var(--accent);box-shadow:none;border-radius:10px;font-weight:500}
+html.m .btn-ghost,html.m .btn-red{box-shadow:none}
+html.m .qbtn,html.m .fab-main{background:var(--accent);box-shadow:none}
+html.m .tabs{border-radius:12px;border-color:transparent}
+html.m .tab.active{box-shadow:none}
+html.m .mbg,html.m .modal-backdrop,html.m .confirm-bg{backdrop-filter:none;background:rgba(0,0,0,.45)}
+html.m .modal,html.m .confirm-box{box-shadow:none}
+html.m .fl{text-transform:none;font-weight:500;letter-spacing:0}
+html.m .rate-badge,html.m #sync-status{backdrop-filter:none!important}
+html.m [style*="linear-gradient"]{background:var(--bg2)!important;border-color:var(--border)!important}
+html.m .item,html.m .txrow{border-bottom-color:var(--border)}
+html.m .ibtn{min-height:34px;min-width:34px}
+html.m #topbar,html.m #bnav{backdrop-filter:none!important}
+html.m #bnav .bn-plus{background:var(--fill)!important;color:var(--on-fill);box-shadow:none}
+html.m #subnav .chip.on{background:var(--fill);color:var(--on-fill)}
+html.m #subnav,html.m #topbar{background:var(--bg2)!important}
+html.m #topbar .tb-btn{font-size:22px}
+html.m #add-sheet-bg{backdrop-filter:none}
+html.m #add-sheet .as-btn span{font-size:22px}
+html.m .hcard{background:var(--bg2);border:1px solid var(--border);border-radius:12px;padding:14px;margin-bottom:12px}
+html.m .h-cap{font-size:12px;color:var(--text2)}
+html.m .h-top{display:flex;justify-content:space-between;align-items:center;gap:8px}
+html.m .h-big{font-size:32px;font-weight:600;letter-spacing:-.5px;line-height:1.2;margin:4px 0 2px}
+html.m .h-sub{font-size:12px;color:var(--text2)}
+html.m .h-end{display:flex;justify-content:space-between;align-items:baseline;margin-top:12px;padding-top:10px;border-top:1px solid var(--border);font-size:12px;color:var(--text2)}
+html.m .h-end b{font-size:15px;font-weight:600}
+html.m .h-break{margin-top:10px;padding-top:8px;border-top:1px solid var(--border);font-size:13px}
+html.m .h-break div{display:flex;justify-content:space-between;padding:4px 0}
+html.m .h-break small{display:block;color:var(--text3);font-size:11px;margin-top:4px}
+html.m .h-sec{display:flex;justify-content:space-between;align-items:baseline;margin:4px 4px 8px;font-size:14px;font-weight:600}
+html.m .h-sec a{font-size:13px;font-weight:400;color:var(--accent2);cursor:pointer}
+html.m .h-row{display:flex;align-items:center;gap:12px;padding:11px 0;border-bottom:1px solid var(--border);min-height:56px}
+html.m .h-row:first-child{padding-top:0}
+html.m .h-row:last-child{border-bottom:none;padding-bottom:0}
+html.m .h-ic{width:36px;height:36px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:18px;flex:0 0 auto}
+html.m .h-mid{flex:1;min-width:0}
+html.m .h-name{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+html.m .h-note{font-size:12px;color:var(--text2)}
+html.m .h-amt{font-size:14px;font-weight:600;white-space:nowrap}
+html.m .seg{display:inline-flex;background:var(--bg3);border-radius:16px;padding:2px}
+html.m .seg button{border:none;background:none;color:var(--text2);font-size:13px;padding:5px 12px;border-radius:14px;min-height:30px;cursor:pointer}
+html.m .seg button.on{background:var(--fill);color:var(--on-fill)}
+html.m .theme-chip{flex:1;min-height:40px;border:1px solid var(--border2);background:var(--bg3);color:var(--text2);border-radius:10px;font-size:13px;cursor:pointer}
+html.m .theme-chip.on{background:var(--fill);color:var(--on-fill);border-color:var(--fill)}
+html.m #per-bar{display:none;margin:10px 16px 0;max-width:688px}
+html.m #per-bar.show{display:block}
+@media(min-width:760px){html.m #per-bar{margin:10px auto 0}}
+html.m #per-bar .seg5{display:grid;grid-template-columns:repeat(5,1fr);gap:4px}
+html.m #per-bar .seg5 button{border:none;background:none;color:var(--text2);font-size:12px;min-height:34px;border-radius:8px;cursor:pointer}
+html.m #per-bar .seg5 button.on{background:var(--accent-bg);color:var(--accent2);font-weight:600}
+html.m #per-bar .per-nav{display:flex;justify-content:space-between;align-items:center;margin-top:8px;padding-top:8px;border-top:1px solid var(--border)}
+html.m #per-bar .per-nav button{border:none;background:none;color:var(--text2);width:44px;height:40px;font-size:22px;cursor:pointer}
+html.m #per-bar .per-lbl{text-align:center}
+html.m #per-bar .per-lbl b{display:block;font-size:15px;font-weight:600}
+html.m #per-bar .per-lbl span{font-size:11px;color:var(--text2)}
+html.m #per-custom{display:none;gap:8px;margin-top:8px}
+html.m #per-custom.show{display:flex}
+html.m #page-budget>div:first-child>:not(.btn){display:none}
+html.m .an-old{display:none!important}
+html.m #page-forecast>.shdr{display:none}
+html.m .sum-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:10px}
+html.m .sum-tile{background:var(--bg3);border-radius:10px;padding:10px}
+html.m .sum-tile .k{font-size:11px;color:var(--text2)}
+html.m .sum-tile .v{font-size:16px;font-weight:600;margin-top:2px}
+html.m .bar8{height:8px;background:var(--bg3);border-radius:4px;overflow:hidden;display:flex}
 </style>
 </head>
 <body>
@@ -325,12 +342,7 @@ body{padding-bottom:96px}
   <div id="add-sheet">
     <div class="grab"></div>
     <div class="as-title">Новая операция</div>
-    <div class="qwrap" style="margin-bottom:8px">
-      <input class="qi" id="qi" placeholder="кофе 200 · такси 5000" autocomplete="off">
-      <button class="qbtn" onclick="parseQuick().then(()=>{if(!document.getElementById('qi').value)closeAddSheet()})" aria-label="Записать расход">✓</button>
-    </div>
-    <div style="display:flex;gap:8px;align-items:center;margin-bottom:4px"><span style="font-size:12px;color:var(--text2)">Счёт:</span><select class="fi" id="qi-acc" style="flex:1;padding:6px 10px;font-size:13px"></select></div>
-    <div style="font-size:12px;color:var(--text2);margin-bottom:14px">По умолчанию сумы, для рублей добавьте «руб»</div>
+    <div id="qi-slot" style="margin-bottom:14px"></div>
     <div class="as-grid">
       <button class="as-btn" style="background:var(--green-bg);color:var(--green)" onclick="addSheetGo('income')"><span>⬇️</span>Доход</button>
       <button class="as-btn" style="background:var(--red-bg);color:var(--red)" onclick="addSheetGo('expense')"><span>⬆️</span>Расход</button>
@@ -342,7 +354,7 @@ body{padding-bottom:96px}
 </div>
 
 <!-- Синхронизация -->
-<div id="sync-status" onclick="_syncFromSupabase()" title="Статус синхронизации. Нажмите для ручной синхронизации" style="position:fixed;top:54px;left:12px;z-index:99;background:var(--bg2);border:1px solid var(--border2);border-radius:9px;padding:5px 10px;font-size:11px;color:var(--text2);backdrop-filter:blur(8px);cursor:pointer;">⏳ Загрузка</div>
+<div id="sync-status" onclick="_syncFromSupabase()" title="Статус синхронизации. Нажмите для ручной синхронизации" style="position:fixed;top:54px;left:12px;z-index:99;background:var(--m-bg2,rgba(26,26,38,.92));border:1px solid var(--border2);border-radius:9px;padding:5px 10px;font-size:11px;color:var(--text2);backdrop-filter:blur(8px);cursor:pointer;">⏳ Загрузка</div>
 <!-- Курс ЦБ -->
 <div class="rate-badge" id="rate-badge" style="display:flex;align-items:center;gap:6px">
   <span id="rate-txt" onclick="toggleRateEdit()" style="cursor:pointer" title="Нажмите для редактирования курса">...</span>
@@ -394,11 +406,31 @@ body{padding-bottom:96px}
   <div id="dash-quote" onclick="nextQuote()" style="cursor:pointer;background:linear-gradient(135deg,rgba(99,102,241,.12),rgba(139,92,246,.08));border:1px solid rgba(99,102,241,.25);border-radius:var(--r);padding:16px 18px;margin-bottom:14px;position:relative;overflow:hidden;">
     <div style="position:absolute;top:0;left:0;right:0;height:1px;background:linear-gradient(90deg,transparent,rgba(99,102,241,.4),transparent)"></div>
     <div style="font-size:20px;position:absolute;top:12px;right:16px;opacity:.35">💡</div>
-    <div id="dash-quote-text" style="font-size:13px;color:var(--text2);line-height:1.6;padding-right:32px"></div>
+    <div id="dash-quote-text" style="font-size:13px;color:var(--m-t2,rgba(200,215,255,.85));line-height:1.6;padding-right:32px"></div>
     <div id="dash-quote-author" style="font-size:11px;color:var(--accent2);margin-top:7px;opacity:.7"></div>
   </div>
-  <div style="display:none">
+  <div class="legacy-home">
   <div id="dash-alerts"></div>
+  <div class="card" id="qi-card">
+    <div class="card-title">Быстрый ввод расхода</div>
+    <div id="qi-block">
+    <div class="qwrap">
+      <input class="qi" id="qi" placeholder="кофе 200 · проезд 5000 · такси 15000" autocomplete="off">
+      <button class="qbtn" onclick="parseQuick()">−</button>
+    </div>
+    <div style="display:flex;gap:8px;align-items:center;margin-top:6px">
+      <span style="font-size:12px;color:var(--text2);flex:1">Счёт:</span>
+      <select class="fi" id="qi-acc" style="flex:2;padding:6px 10px;font-size:12px"></select>
+    </div>
+    <div style="font-size:12px;color:var(--text2);margin-top:5px">По умолчанию — сумы. Добавьте «руб» для рублей</div>
+    </div>
+    <div style="display:flex;gap:7px;margin-top:12px">
+      <button class="btn btn-sm" style="flex:1;background:var(--green-bg);color:var(--green);border:1px solid var(--green-border);box-shadow:none;" onclick="openTransfer('income')">➕ Доход</button>
+      <button class="btn btn-sm" style="flex:1;background:var(--red-bg);color:var(--red);border:1px solid var(--red-border);box-shadow:none;" onclick="openTransfer('expense')">➖ Расход</button>
+      <button class="btn btn-sm" style="flex:1;background:var(--blue-bg);color:var(--blue);border:1px solid var(--blue-border);box-shadow:none;" onclick="openTransfer('transfer')">↔️ Перевод</button>
+      <button class="btn btn-sm" style="flex:1;background:var(--purple-bg);color:var(--purple);border:1px solid var(--purple-border);box-shadow:none;" onclick="openTransfer('debt')">💳 Погашение</button>
+    </div>
+  </div>
   <!-- Liquid balance hero card -->
   <div style="background:linear-gradient(135deg,rgba(251,191,36,.12),rgba(245,158,11,.06));border:1px solid rgba(251,191,36,.22);border-radius:var(--r);padding:18px;margin-bottom:14px;position:relative;overflow:hidden;">
     <div style="position:absolute;top:0;left:0;right:0;height:1px;background:linear-gradient(90deg,transparent,rgba(251,191,36,.4),transparent)"></div>
@@ -495,7 +527,7 @@ body{padding-bottom:96px}
   <div id="credits-list"></div>
   <div id="credits-total-card" style="display:none;background:linear-gradient(135deg,rgba(248,113,113,.08),rgba(239,68,68,.04));border:1px solid rgba(248,113,113,.18);border-radius:var(--r);padding:14px;margin:8px 0 4px">
     <div style="display:flex;justify-content:space-between;align-items:center">
-      <span style="font-size:11px;color:var(--red);text-transform:uppercase;letter-spacing:.7px;font-weight:700">Итого кредитов</span>
+      <span style="font-size:11px;color:var(--m-red,rgba(248,113,113,.7));text-transform:uppercase;letter-spacing:.7px;font-weight:700">Итого кредитов</span>
       <span id="credits-total-val" style="font-size:20px;font-weight:700;color:var(--red)">0 ₽</span>
     </div>
     <div id="credits-total-rows" style="margin-top:8px;font-size:12px;color:var(--text2)"></div>
@@ -503,7 +535,7 @@ body{padding-bottom:96px}
   <div class="shdr" style="margin:16px 0 12px"><h3>Кредитные карты</h3><button class="btn btn-sm" onclick="openCCModal()">+ Добавить</button></div>
   <div id="cc-list"></div>
 </div>
-<div class="dsec-l" id="dsec-loans" style="display:none">
+<div class="dsec-l" id="dsec-loans">
   <div class="shdr" style="margin:16px 0 12px"><h3>Займы (долг людям)</h3><button class="btn btn-sm" onclick="openM('modal-loan')">+ Добавить</button></div>
   <!-- Вкладки активные/закрытые -->
   <div style="display:flex;gap:6px;margin-bottom:10px">
@@ -513,7 +545,7 @@ body{padding-bottom:96px}
   <div id="loans-list"></div>
   <!-- Итого долги -->
   <div id="debts-total-card" style="background:linear-gradient(135deg,rgba(248,113,113,.1),rgba(239,68,68,.06));border:1px solid rgba(248,113,113,.2);border-radius:var(--r);padding:16px;margin-top:16px;display:none">
-    <div style="font-size:11px;color:var(--red);text-transform:uppercase;letter-spacing:.8px;font-weight:700;margin-bottom:10px">Итого долгов (в рублях)</div>
+    <div style="font-size:11px;color:var(--m-red,rgba(248,113,113,.65));text-transform:uppercase;letter-spacing:.8px;font-weight:700;margin-bottom:10px">Итого долгов (в рублях)</div>
     <div id="debts-total-rows" style="font-size:13px;color:var(--text2);line-height:2"></div>
     <div style="border-top:1px solid rgba(248,113,113,.15);margin-top:10px;padding-top:10px;display:flex;justify-content:space-between;align-items:center">
       <span style="font-size:12px;color:var(--text2)">Всего</span>
@@ -820,7 +852,7 @@ body{padding-bottom:96px}
 
 <!-- SETTINGS PAGE -->
 <div id="page-settings" class="page">
-  <div class="card">
+  <div class="card theme-card">
     <div class="card-title">Оформление</div>
     <div style="display:flex;gap:8px">
       <button class="theme-chip" id="th-auto" onclick="setTheme('auto')">Как в системе</button>
@@ -873,7 +905,7 @@ body{padding-bottom:96px}
       </div>
       <div style="display:flex;justify-content:space-between;align-items:center">
         <span style="color:var(--text2)">Версия:</span>
-        <span style="color:var(--text2)">1.23.0</span>
+        <span style="color:var(--text2)">1.23.1</span>
       </div>
     </div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">
@@ -1338,10 +1370,10 @@ body{padding-bottom:96px}
   <input type="hidden" id="tr-edit-id" value="">
   <!-- Type tabs -->
   <div style="display:flex;gap:6px;margin-bottom:14px">
-    <button id="tr-tab-inc" class="btn btn-sm" onclick="trSetType('income')" style="flex:1;background:var(--green-bg);color:var(--green)">📥 Доход</button>
-    <button id="tr-tab-exp" class="btn btn-sm" onclick="trSetType('expense')" style="flex:1;background:var(--red-bg);color:var(--red)">📤 Расход</button>
-    <button id="tr-tab-tr" class="btn btn-sm" onclick="trSetType('transfer')" style="flex:1;background:var(--blue-bg);color:var(--blue)">↔️ Перевод</button>
-    <button id="tr-tab-debt" class="btn btn-sm" onclick="trSetType('debt')" style="flex:1;background:var(--purple-bg);color:var(--purple)">💳 Погашение</button>
+    <button id="tr-tab-inc" class="btn btn-sm" onclick="trSetType('income')" style="flex:1;background:var(--m-gbg,#0f2f1a);color:var(--green)">📥 Доход</button>
+    <button id="tr-tab-exp" class="btn btn-sm" onclick="trSetType('expense')" style="flex:1;background:var(--m-rbg,#3f1515);color:var(--red)">📤 Расход</button>
+    <button id="tr-tab-tr" class="btn btn-sm" onclick="trSetType('transfer')" style="flex:1;background:var(--m-bbg,#0f1f3f);color:var(--blue)">↔️ Перевод</button>
+    <button id="tr-tab-debt" class="btn btn-sm" onclick="trSetType('debt')" style="flex:1;background:var(--m-pbg,#1f1535);color:var(--purple)">💳 Погашение</button>
   </div>
   <!-- Amount + date -->
   <div class="fr">
@@ -1416,7 +1448,7 @@ body{padding-bottom:96px}
       <div id="tr-loan-preview" style="display:none;margin-top:8px;background:rgba(99,102,241,.08);border:1px solid var(--border2);border-radius:8px;padding:8px 10px;font-size:12px;color:var(--text)"></div>
     </div>
   </div>
-  <div id="tr-warn" style="display:none;background:var(--red-bg);color:var(--red);border-radius:8px;padding:8px 12px;font-size:12px;margin-bottom:8px"></div>
+  <div id="tr-warn" style="display:none;background:var(--m-rbg,#3f1515);color:var(--red);border-radius:8px;padding:8px 12px;font-size:12px;margin-bottom:8px"></div>
   <div class="factions">
     <button class="btn btn-ghost" onclick="closeM('modal-transfer')">Отмена</button>
     <button class="btn" id="tr-save-btn" onclick="saveTransfer()">Сохранить</button>
@@ -2211,6 +2243,7 @@ function _groupOfPage(p){
 }
 function setDebtsView(v){
   _debtsView=v;
+  if(!window._isM||!_isM()){document.querySelectorAll('.dsec-c,.dsec-l').forEach(e=>e.style.display='');return;}
   const c=v==='credits';
   document.querySelectorAll('.dsec-c').forEach(e=>e.style.display=c?'':'none');
   document.querySelectorAll('.dsec-l').forEach(e=>e.style.display=c?'none':'');
@@ -2265,7 +2298,7 @@ function navTo(g){
     if(name!=='debts'||true)_navGroup=_groupOfPage(name)===_navGroup?_navGroup:_groupOfPage(name);
     _g0(name,btn,dir);
     _navSync();
-    try{perVisible();if(_PER_PAGES.includes(name))perApply();}catch(e){console.error(e);}
+    try{if(_isM()){perVisible();if(_PER_PAGES.includes(name))perApply();}}catch(e){console.error(e);}
   };
 })();
 function openAddSheet(){document.getElementById('add-sheet-bg').classList.add('open');}
@@ -2279,7 +2312,7 @@ function addSheetGo(t){
   }
   openTransfer(t);
 }
-document.addEventListener('DOMContentLoaded',()=>{setDebtsView('credits');_navSync();perRender();});
+document.addEventListener('DOMContentLoaded',()=>{if(_isM()){setDebtsView('credits');_navSync();perRender();}});
 
 
 // ===== v1.22 ИКОНКИ: эмодзи интерфейса -> линейные SVG =====
@@ -2311,7 +2344,7 @@ document.addEventListener('DOMContentLoaded',()=>{setDebtsView('credits');_navSy
     if(sched)return;sched=true;
     requestAnimationFrame(()=>{sched=false;obs.disconnect();try{proc(document.body);}catch(e){console.error(e);}obs.observe(document.body,{childList:true,subtree:true,characterData:true});});
   });
-  function start(){try{proc(document.body);}catch(e){console.error(e);}obs.observe(document.body,{childList:true,subtree:true,characterData:true});}
+  function start(){if(!document.documentElement.classList.contains('m'))return;try{proc(document.body);}catch(e){console.error(e);}obs.observe(document.body,{childList:true,subtree:true,characterData:true});}
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start);else start();
 })();
 
@@ -2590,6 +2623,25 @@ function renderAnSummary(){
   renderAnalytics=function(){_ra();try{renderAnSummary();}catch(e){console.error('renderAnSummary',e);}};
 })();
 
+
+// ===== быстрый ввод: на телефоне живёт в шторке «+», на компьютере — карточкой на главной =====
+function placeQuick(){
+  const blk=document.getElementById('qi-block');if(!blk)return;
+  const mob=_isM();
+  const host=document.getElementById(mob?'qi-slot':'qi-card');
+  if(host&&blk.parentNode!==host)host.insertBefore(blk,mob?null:host.children[1]||null);
+  const btn=blk.querySelector('.qbtn');
+  if(btn)btn.textContent=mob?'✓':'−';
+}
+(function(){
+  const _pq=parseQuick;
+  parseQuick=async function(){
+    await _pq();
+    if(_isM()&&document.getElementById('add-sheet-bg').classList.contains('open')&&!document.getElementById('qi').value)closeAddSheet();
+  };
+})();
+placeQuick();
+
 // ===== SWIPE NAVIGATION =====
 (function(){
   let _swipeX=null,_swipeY=null,_swipeTime=null;
@@ -2628,6 +2680,12 @@ function renderAnSummary(){
     const target=e.target;
     if(target.closest(NO_SWIPE_SEL))return;
 
+    if(!_isM()){
+      const idx=_currentIdx();
+      if(dx<0&&idx<_PAGE_ORDER.length-1){const name=_PAGE_ORDER[idx+1];goPage(name,document.querySelector(`.nb[onclick*="'${name}'"]`),'left');}
+      else if(dx>0&&idx>0){const name=_PAGE_ORDER[idx-1];goPage(name,document.querySelector(`.nb[onclick*="'${name}'"]`),'right');}
+      return;
+    }
     const chips=_NAV_GROUPS[_navGroup].chips;
     const act=document.querySelector('.page.active');
     const pg=act?act.id.replace('page-',''):'dashboard';
@@ -2682,11 +2740,11 @@ let _trType='expense';
 function trSetType(t){
   _trType=t;
   const tabs={income:'tr-tab-inc',expense:'tr-tab-exp',transfer:'tr-tab-tr',debt:'tr-tab-debt'};
-  const colors={income:'var(--green-bg)',expense:'var(--red-bg)',transfer:'var(--blue-bg)',debt:'var(--purple-bg)'};
+  const colors={income:'var(--m-gbg,#0f2f1a)',expense:'var(--m-rbg,#3f1515)',transfer:'var(--m-bbg,#0f1f3f)',debt:'var(--m-pbg,#1f1535)'};
   const textColors={income:'var(--green)',expense:'var(--red)',transfer:'var(--blue)',debt:'var(--purple)'};
   Object.entries(tabs).forEach(([type,id])=>{
     const el=document.getElementById(id);if(!el)return;
-    el.style.background=type===t?colors[t]:(type==='income'?'var(--green-bg)':type==='expense'?'var(--red-bg)':type==='transfer'?'var(--blue-bg)':'var(--purple-bg)');
+    el.style.background=type===t?colors[t]:(type==='income'?'var(--m-gbg,#0f2f1a)':type==='expense'?'var(--m-rbg,#3f1515)':type==='transfer'?'var(--m-bbg,#0f1f3f)':'var(--m-pbg,#1f1535)');
     el.style.opacity=type===t?'1':'0.4';
   });
   document.getElementById('tr-block-tx').style.display=(t==='income'||t==='expense')?'':'none';
@@ -3228,7 +3286,7 @@ function renderAccounts(){
          <button class="ibtn" style="font-size:10px;padding:1px 6px;color:var(--green)" onclick="collectInterest('${a.id}')">Собрать</button></div>`:'';
     return`<div class="item" data-dnd-id="${a.id}" onclick="openDetailDrawer('account','${a.id}')" style="cursor:pointer">
       ${isManual?`<div class="dnd-handle" onclick="event.stopPropagation()">⠿</div>`:''}
-      <div class="ii" style="background:var(--blue-bg)">${ico[a.type]||'🏦'}</div>
+      <div class="ii" style="background:var(--m-bbg,#0f1f3f)">${ico[a.type]||'🏦'}</div>
       <div class="iinfo">
         <div class="iname">${a.name}${a.primary?' <span class="b b-blue">Основной</span>':''} <span class="b b-${cur==='UZS'?'yellow':'blue'}">${cur}</span></div>
         <div class="isub">${a.type}${a.interestEnabled?' · '+a.interestRate+'% год':''}</div>
@@ -4743,7 +4801,7 @@ function renderAssets(){
       const nPos=S.assets.filter(x=>x.trades&&x.trades.some(t=>t.accId==='asset:'+a.id)).length;
       return`<div class="item" data-dnd-id="${a.id}" onclick="openDetailDrawer('asset','${a.id}')" style="cursor:pointer">
         ${isManualAst?`<div class="dnd-handle" onclick="event.stopPropagation()">⠿</div>`:''}
-        <div class="ii" style="background:var(--purple-bg)">💼</div>
+        <div class="ii" style="background:var(--m-pbg,#1f1535)">💼</div>
         <div class="iinfo">
           <div class="iname">${a.name} <span class="at-badge">Брокерский счёт</span> <span class="b b-${cur==='UZS'?'yellow':'blue'}">${cur}</span></div>
           <div class="isub">Свободные деньги${nPos?' · бумаг: '+nPos:''} · не входит в «Доступно»</div>
@@ -4777,7 +4835,7 @@ function renderAssets(){
       const accruedLine=accrued>0?`<div style="font-size:11px;margin-top:1px">Начислено: <span style="color:var(--yellow)">+${fmt(accrued,cur)}</span>${_daysShow>0?` <span style="color:var(--text2)">за ${_daysShow} дн.</span>`:''}${isSavingsCard&&dailyAccrual?` · <span style="color:var(--text2)">+${fmt(dailyAccrual,cur)}/день</span>`:''}${totalInc&&!isSavingsCard?` · За срок: <span style="color:var(--green)">+${fmt(totalInc,cur)}</span>`:''}${a.end&&!isSavingsCard?` · до ${fmtD(a.end)}`:''}</div>`:'';
       return`<div class="item" data-dnd-id="${a.id}" onclick="openDetailDrawer('asset','${a.id}')" style="cursor:pointer">
         ${isManualAst?`<div class="dnd-handle" onclick="event.stopPropagation()">⠿</div>`:''}
-        <div class="ii" style="background:var(--blue-bg)">${typeI[a.assetType]||'🏦'}</div>
+        <div class="ii" style="background:var(--m-bbg,#0f1f3f)">${typeI[a.assetType]||'🏦'}</div>
         <div class="iinfo">
           <div class="iname">${a.name} <span class="at-badge">${typeL[a.assetType]}</span></div>
           <div class="isub">${a.rate||0}% · ${subtypeL[a.subtype]||''} · <span class="b b-green">+${fmt(mi,cur)}/мес</span></div>
@@ -4798,7 +4856,7 @@ function renderAssets(){
       const cur=a.currency||'RUB';
       return`<div class="item" data-dnd-id="${a.id}" onclick="openDetailDrawer('asset','${a.id}')" style="cursor:pointer">
         ${isManualAst?`<div class="dnd-handle" onclick="event.stopPropagation()">⠿</div>`:''}
-        <div class="ii" style="background:var(--purple-bg)">${typeI[a.assetType]||'📈'}</div>
+        <div class="ii" style="background:var(--m-pbg,#1f1535)">${typeI[a.assetType]||'📈'}</div>
         <div class="iinfo">
           <div class="iname">${a.name}${a.ticker?' <span class="b b-blue">'+a.ticker+'</span>':''} <span class="at-badge">${typeL[a.assetType]||a.assetType}</span></div>
           <div class="isub">${a.qty||0} шт · ср. цена ${fmtP(a.buyLot||a.buy||0,cur)} · сейчас ${fmtP(a.cur||0,cur)}${a.trades&&a.trades.length>1?' · сделок: '+a.trades.length:''}</div>
@@ -5563,7 +5621,7 @@ async function renderCredits(){
       const savedLine=c.savedInterest>0
         ?`<span style="color:var(--green)">сэкономлено: <b>+${fmt(Math.round(c.savedInterest),cur)}</b></span> · `:'';
       return`<div class="item" style="opacity:.85">
-        <div class="ii" style="background:var(--green-bg)">✅</div>
+        <div class="ii" style="background:var(--m-gbg,#0a2a1a)">✅</div>
         <div class="iinfo">
           <div class="iname">${c.name}${c.contractNumber?` <span style="font-size:10px;color:var(--text3)">№${c.contractNumber}</span>`:''}</div>
           <div class="isub" style="display:flex;flex-wrap:wrap;gap:4px;margin-top:2px">
@@ -5643,7 +5701,7 @@ async function renderCredits(){
       rateBadges+=`<span class="b b-yellow">ставка?</span>`;
     }
     return`<div class="item" onclick="openDetailDrawer('credit','${c.id}')" style="cursor:pointer">
-      <div class="ii" style="background:var(--purple-bg)">${ico[c.type]||'🏦'}</div>
+      <div class="ii" style="background:var(--m-pbg,#1f1535)">${ico[c.type]||'🏦'}</div>
       <div class="iinfo">
         <div class="iname">${c.name}</div>
         <div class="isub">
@@ -6134,7 +6192,7 @@ function renderLoans(){
       const paid=l.paidTotal||orig;
       const cur=l.currency||'RUB';
       return`<div class="item" style="opacity:.8">
-        <div class="ii" style="background:var(--green-bg)">✅</div>
+        <div class="ii" style="background:var(--m-gbg,#0a2a1a)">✅</div>
         <div class="iinfo">
           <div class="iname">${l.name}</div>
           <div class="isub">Закрыт: ${fmtD(l.closedAt||'')} ${l.note?'· '+l.note:''}</div>
@@ -6157,7 +6215,7 @@ function renderLoans(){
   el.innerHTML=S.loans.map(l=>{
     const ov=l.due&&new Date(l.due)<now;
     return`<div class="item" onclick="openDetailDrawer('loan','${l.id}')" style="cursor:pointer">
-      <div class="ii" style="background:${ov?'var(--red-bg)':'var(--green-bg)'}">${ov?'⚠️':'🤝'}</div>
+      <div class="ii" style="background:${ov?'var(--m-rbg,#3f1515)':'var(--m-gbg,#0f2f1a)'}">${ov?'⚠️':'🤝'}</div>
       <div class="iinfo"><div class="iname">${l.name}</div>
         <div class="isub">${l.note||''} ${l.due?'· до '+fmtD(l.due):''} ${ov?'<span class="b b-red">Просрочен</span>':''}</div>
       </div>
@@ -7778,7 +7836,7 @@ function renderPayments(){
 function payRow(p,isOv=false){
   const dl=Math.round((p.date-new Date())/86400000);
   const icon=isOv?'🔴':(p.icon||'🔔');
-  const bg=isOv?'var(--red-bg)':(p.icon==='🤝'?'var(--green-bg)':'#2f1f00');
+  const bg=isOv?'var(--m-rbg,#3f1515)':(p.icon==='🤝'?'var(--m-gbg,#0f2f1a)':'#2f1f00');
   return`<div class="item">
     <div class="ii" style="background:${bg}">${icon}</div>
     <div class="iinfo"><div class="iname">${p.name}</div>
@@ -8751,7 +8809,7 @@ function renderDashboard(){
   if(!liqUzsEl){
     liqUzsEl=document.createElement('div');
     liqUzsEl.id='d-liquid-uzs';
-    liqUzsEl.style.cssText='font-size:14px;color:var(--yellow);margin-top:2px;letter-spacing:-.3px';
+    liqUzsEl.style.cssText='font-size:14px;color:var(--m-yellow,rgba(251,191,36,.7));margin-top:2px;letter-spacing:-.3px';
     liqEl.after(liqUzsEl);
   }
   liqUzsEl.textContent=liquidUZS>0?'/ '+fmt(liquidUZS,'UZS'):'';
