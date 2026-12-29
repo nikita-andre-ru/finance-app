@@ -1,5 +1,5 @@
 // Finance App Service Worker
-const CACHE_NAME = 'finance-20261208';
+const CACHE_NAME = 'finance-20261229';
 const STATIC_ASSETS = [
   './manifest.json'
 ];

@@ -157,6 +157,39 @@ body{background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSy
 /* Detail drawer */
 #detail-drawer{display:none}
 #detail-drawer.open{display:flex;transform:translateY(0)!important}
+
+/* ===== v1.21 навигация ===== */
+.nav{display:none!important}
+:root{--chrome-h:48px}
+body:not([data-pg=dashboard]) .rate-badge,body:not([data-pg=dashboard]) #sync-status{display:none!important}
+.rate-badge{top:calc(var(--chrome-h) + 6px)!important}
+#sync-status{top:calc(var(--chrome-h) + 6px)!important}
+#rate-editor{top:calc(var(--chrome-h) + 36px)!important}
+.fab{display:none!important}
+body{padding-bottom:96px}
+#topbar{position:sticky;top:0;z-index:100;height:48px;display:flex;align-items:center;justify-content:space-between;padding:0 14px;background:rgba(17,17,24,.97);border-bottom:1px solid var(--border);backdrop-filter:blur(12px)}
+#topbar .tb-title{font-size:16px;font-weight:600}
+#topbar .tb-btn{width:40px;height:40px;border:none;background:none;color:var(--text2);font-size:20px;cursor:pointer;border-radius:10px}
+#topbar .tb-btn.on{color:var(--accent2);background:var(--accent-bg)}
+#subnav{position:sticky;top:48px;z-index:99;display:none;gap:8px;overflow-x:auto;scrollbar-width:none;padding:8px 14px;background:rgba(17,17,24,.97);border-bottom:1px solid var(--border)}
+#subnav::-webkit-scrollbar{display:none}
+#subnav.show{display:flex}
+#subnav .chip{flex:0 0 auto;min-height:36px;padding:0 16px;border-radius:18px;border:none;background:var(--bg3);color:var(--text2);font-size:13px;font-weight:500;cursor:pointer;white-space:nowrap}
+#subnav .chip.on{background:var(--accent);color:#fff}
+#bnav{position:fixed;left:0;right:0;bottom:0;z-index:140;display:grid;grid-template-columns:repeat(5,1fr);align-items:end;background:rgba(17,17,24,.98);border-top:1px solid var(--border);padding:6px 4px calc(8px + env(safe-area-inset-bottom));backdrop-filter:blur(12px)}
+#bnav .bn{border:none;background:none;color:var(--text3);font-size:11px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:2px;min-height:46px;justify-content:center}
+#bnav .bn .ic{font-size:21px;line-height:1}
+#bnav .bn.on{color:var(--accent2)}
+#bnav .bn-plus{width:54px;height:54px;border-radius:50%;margin:-26px auto 0;border:4px solid var(--bg);background:linear-gradient(135deg,var(--accent),#8b5cf6);color:#fff;font-size:28px;cursor:pointer;display:flex;align-items:center;justify-content:center;box-shadow:0 4px 20px var(--accent-glow)}
+#add-sheet-bg{display:none;position:fixed;inset:0;z-index:300;background:rgba(0,0,0,.55)}
+#add-sheet-bg.open{display:block}
+#add-sheet{position:absolute;left:0;right:0;bottom:0;background:var(--bg2);border-radius:20px 20px 0 0;padding:10px 16px calc(18px + env(safe-area-inset-bottom));max-width:720px;margin:0 auto}
+#add-sheet .grab{width:38px;height:4px;border-radius:2px;background:var(--border2);margin:0 auto 12px}
+#add-sheet .as-title{font-size:15px;font-weight:600;margin-bottom:12px}
+#add-sheet .as-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+#add-sheet .as-btn{border:none;border-radius:14px;padding:14px 8px;min-height:68px;font-size:14px;font-weight:500;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:4px}
+#add-sheet .as-btn span{font-size:22px}
+#add-sheet .as-wide{grid-column:1/3;flex-direction:row;justify-content:center;gap:10px;min-height:52px;background:var(--bg3);color:var(--text)}
 </style>
 </head>
 <body>
@@ -174,6 +207,29 @@ body{background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSy
   <button class="nb" onclick="goPage('reconcile',this)">⚖️ Сверка</button>
   <button class="nb" onclick="goPage('settings',this)">⚙️ Настройки</button>
 </nav>
+
+<div id="topbar"><span class="tb-title" id="tb-title">Главная</span><button class="tb-btn" id="tb-more" onclick="navTo('more')" aria-label="Ещё">⚙️</button></div>
+<div id="subnav"></div>
+<div id="bnav">
+  <button class="bn on" data-g="home" onclick="navTo('home')"><span class="ic">🏠</span>Главная</button>
+  <button class="bn" data-g="money" onclick="navTo('money')"><span class="ic">👛</span>Деньги</button>
+  <button class="bn-plus" onclick="openAddSheet()" aria-label="Добавить">+</button>
+  <button class="bn" data-g="assets" onclick="navTo('assets')"><span class="ic">📈</span>Активы</button>
+  <button class="bn" data-g="budget" onclick="navTo('budget')"><span class="ic">📊</span>Бюджет</button>
+</div>
+<div id="add-sheet-bg" onclick="if(event.target===this)closeAddSheet()">
+  <div id="add-sheet">
+    <div class="grab"></div>
+    <div class="as-title">Новая операция</div>
+    <div class="as-grid">
+      <button class="as-btn" style="background:#0f2f1a;color:var(--green)" onclick="addSheetGo('income')"><span>⬇️</span>Доход</button>
+      <button class="as-btn" style="background:#3f1515;color:var(--red)" onclick="addSheetGo('expense')"><span>⬆️</span>Расход</button>
+      <button class="as-btn" style="background:#0f1f3f;color:var(--blue)" onclick="addSheetGo('transfer')"><span>🔁</span>Перевод</button>
+      <button class="as-btn" style="background:#1f1535;color:var(--purple)" onclick="addSheetGo('debt')"><span>💳</span>Погашение</button>
+      <button class="as-btn as-wide" onclick="addSheetGo('buy')"><span>🛒</span>Покупка бумаги</button>
+    </div>
+  </div>
+</div>
 
 <!-- Синхронизация -->
 <div id="sync-status" onclick="_syncFromSupabase()" title="Статус синхронизации. Нажмите для ручной синхронизации" style="position:fixed;top:54px;left:12px;z-index:99;background:rgba(26,26,38,.92);border:1px solid var(--border2);border-radius:9px;padding:5px 10px;font-size:11px;color:var(--text2);backdrop-filter:blur(8px);cursor:pointer;">⏳ Загрузка</div>
@@ -307,6 +363,7 @@ body{background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSy
 
 <!-- ===== DEBTS ===== -->
 <div id="page-debts" class="page">
+<div class="dsec-c" id="dsec-credits">
   <div class="shdr" style="margin-bottom:8px"><h3>Кредиты и ипотека</h3><button class="btn btn-sm" onclick="openCreditModal()">+ Добавить</button></div>
   <div style="display:flex;gap:6px;margin-bottom:6px">
     <button id="credits-tab-active" class="btn btn-sm" onclick="setCreditsTab('active')" style="flex:1;background:rgba(248,113,113,.15);color:var(--red)">🏦 Активные</button>
@@ -337,6 +394,8 @@ body{background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSy
   </div>
   <div class="shdr" style="margin:16px 0 12px"><h3>Кредитные карты</h3><button class="btn btn-sm" onclick="openCCModal()">+ Добавить</button></div>
   <div id="cc-list"></div>
+</div>
+<div class="dsec-l" id="dsec-loans" style="display:none">
   <div class="shdr" style="margin:16px 0 12px"><h3>Займы (долг людям)</h3><button class="btn btn-sm" onclick="openM('modal-loan')">+ Добавить</button></div>
   <!-- Вкладки активные/закрытые -->
   <div style="display:flex;gap:6px;margin-bottom:10px">
@@ -353,6 +412,8 @@ body{background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSy
       <span class="stat-val c-red" id="debts-total-val" style="font-size:22px">0 ₽</span>
     </div>
   </div>
+</div>
+<div class="dsec-c" id="dsec-strategy">
   <!-- Стратегия погашения -->
   <div class="card" style="margin-top:16px">
     <div class="card-title">Стратегия погашения</div>
@@ -381,6 +442,7 @@ body{background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSy
     <div id="mt-snowball" style="display:none"></div>
     <div id="mt-advisor" style="display:none"></div>
   </div>
+</div>
 </div>
 
 <!-- ===== ASSETS ===== -->
@@ -681,7 +743,7 @@ body{background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSy
       </div>
       <div style="display:flex;justify-content:space-between;align-items:center">
         <span style="color:var(--text2)">Версия:</span>
-        <span style="color:var(--text2)">1.20.0</span>
+        <span style="color:var(--text2)">1.21.0</span>
       </div>
     </div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">
@@ -2002,6 +2064,92 @@ function goPage(name,btn,dir){
     renderAnalytics();
   }
 }
+
+// ===== v1.21 НАВИГАЦИЯ: нижняя панель, чипы, шторка «+» =====
+const _NAV_GROUPS={
+  home:{title:'Главная',chips:[{l:'Главная',p:'dashboard'}]},
+  money:{title:'Деньги',chips:[{l:'Счета',p:'accounts'},{l:'Долги',p:'debts',v:'loans'},{l:'Кредиты',p:'debts',v:'credits'},{l:'Платежи',p:'payments'}]},
+  assets:{title:'Активы',chips:[{l:'Активы',p:'assets'},{l:'Рынок',p:'market'}]},
+  budget:{title:'Бюджет',chips:[{l:'Бюджет',p:'budget'},{l:'Прогноз',p:'forecast'},{l:'Аналитика',p:'analytics'}]},
+  more:{title:'Ещё',chips:[{l:'Настройки',p:'settings'},{l:'Сверка',p:'reconcile'}]}
+};
+let _debtsView='credits';
+let _navGroup='home';
+function _groupOfPage(p){
+  for(const g in _NAV_GROUPS){if(_NAV_GROUPS[g].chips.some(c=>c.p===p))return g;}
+  return 'home';
+}
+function setDebtsView(v){
+  _debtsView=v;
+  const c=v==='credits';
+  document.querySelectorAll('.dsec-c').forEach(e=>e.style.display=c?'':'none');
+  document.querySelectorAll('.dsec-l').forEach(e=>e.style.display=c?'none':'');
+}
+function _chipActive(c,page){
+  if(c.p!==page)return false;
+  if(c.p==='debts')return c.v===_debtsView;
+  return true;
+}
+function _navSync(){
+  const act=document.querySelector('.page.active');
+  const page=act?act.id.replace('page-',''):'dashboard';
+  const g=_navGroup&&_NAV_GROUPS[_navGroup]&&_NAV_GROUPS[_navGroup].chips.some(c=>c.p===page)?_navGroup:_groupOfPage(page);
+  _navGroup=g;
+  document.body.dataset.pg=page;
+  const grp=_NAV_GROUPS[g];
+  document.getElementById('tb-title').textContent=grp.title;
+  document.getElementById('tb-more').classList.toggle('on',g==='more');
+  document.querySelectorAll('#bnav .bn').forEach(b=>b.classList.toggle('on',b.dataset.g===g));
+  const sn=document.getElementById('subnav');
+  if(grp.chips.length>1){
+    sn.innerHTML=grp.chips.map((c,i)=>`<button class="chip${_chipActive(c,page)?' on':''}" onclick="navChip('${g}',${i})">${c.l}</button>`).join('');
+    sn.classList.add('show');
+    document.documentElement.style.setProperty('--chrome-h','92px');
+    const on=sn.querySelector('.chip.on');if(on)on.scrollIntoView({inline:'center',block:'nearest'});
+  }else{sn.classList.remove('show');sn.innerHTML='';document.documentElement.style.setProperty('--chrome-h','48px');}
+}
+function navChip(g,i){
+  const c=_NAV_GROUPS[g].chips[i];
+  _navGroup=g;
+  if(c.p==='debts')setDebtsView(c.v);
+  const act=document.querySelector('.page.active');
+  if(act&&act.id==='page-'+c.p){
+    if(c.p==='debts'){renderCredits();renderLoans();renderCC();}
+    _navSync();return;
+  }
+  goPage(c.p,null);
+}
+function navTo(g){
+  _navGroup=g;
+  const c=_NAV_GROUPS[g].chips[0];
+  if(g==='money'&&document.querySelector('.page.active')&&_groupOfPage(document.querySelector('.page.active').id.replace('page-',''))==='money')return;
+  if(c.p==='debts')setDebtsView(c.v);
+  const act=document.querySelector('.page.active');
+  if(act&&act.id==='page-'+c.p){_navSync();return;}
+  goPage(c.p,null);
+}
+(function(){
+  const _g0=goPage;
+  goPage=function(name,btn,dir){
+    if(name==='debts'&&!document.getElementById('dsec-credits').dataset.init){document.getElementById('dsec-credits').dataset.init='1';setDebtsView(_debtsView);}
+    if(name!=='debts'||true)_navGroup=_groupOfPage(name)===_navGroup?_navGroup:_groupOfPage(name);
+    _g0(name,btn,dir);
+    _navSync();
+  };
+})();
+function openAddSheet(){document.getElementById('add-sheet-bg').classList.add('open');}
+function closeAddSheet(){document.getElementById('add-sheet-bg').classList.remove('open');}
+function addSheetGo(t){
+  closeAddSheet();
+  if(t==='buy'){
+    const b=(S.assets||[]).find(a=>a.assetType==='broker');
+    if(!b){alert('Сначала добавьте брокерский счёт в «Активах»');return;}
+    openBuyModal(b.id,'buy');return;
+  }
+  openTransfer(t);
+}
+document.addEventListener('DOMContentLoaded',()=>{setDebtsView('credits');_navSync();});
+
 // ===== SWIPE NAVIGATION =====
 (function(){
   let _swipeX=null,_swipeY=null,_swipeTime=null;
@@ -2040,16 +2188,14 @@ function goPage(name,btn,dir){
     const target=e.target;
     if(target.closest(NO_SWIPE_SEL))return;
 
-    const idx=_currentIdx();
-    if(dx<0&&idx<_PAGE_ORDER.length-1){
-      const name=_PAGE_ORDER[idx+1];
-      const btn=document.querySelector(`.nb[onclick*="'${name}'"]`);
-      goPage(name,btn,'left');
-    } else if(dx>0&&idx>0){
-      const name=_PAGE_ORDER[idx-1];
-      const btn=document.querySelector(`.nb[onclick*="'${name}'"]`);
-      goPage(name,btn,'right');
-    }
+    const chips=_NAV_GROUPS[_navGroup].chips;
+    const act=document.querySelector('.page.active');
+    const pg=act?act.id.replace('page-',''):'dashboard';
+    let i=chips.findIndex(c=>_chipActive(c,pg));
+    if(i<0||chips.length<2)return;
+    const j=dx<0?i+1:i-1;
+    if(j<0||j>=chips.length)return;
+    navChip(_navGroup,j);
   },{passive:true});
 })();
 
