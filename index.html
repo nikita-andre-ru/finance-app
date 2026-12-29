@@ -951,7 +951,7 @@ html.m #flt-sheet .acts button{flex:1;min-height:46px;border-radius:12px;border:
       </div>
       <div style="display:flex;justify-content:space-between;align-items:center">
         <span style="color:var(--text2)">Версия:</span>
-        <span style="color:var(--text2)">1.24.0</span>
+        <span style="color:var(--text2)">1.24.1</span>
       </div>
     </div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">
@@ -2428,11 +2428,11 @@ function renderHome(){
   const el=document.getElementById('h-total');if(!el)return;
   document.getElementById('hc-uzs').classList.toggle('on',_homeCur==='UZS');
   document.getElementById('hc-rub').classList.toggle('on',_homeCur==='RUB');
-  // доступно: карты, наличные, накопительные счета и вклады; брокерский остаток не входит
+  // доступно: карты, наличные и накопительные счета; срочные вклады и брокерский остаток не входят
   const liqTypes=['Наличные','Дебетовая карта','Накопительный счёт'];
   const accs=S.accounts.filter(a=>liqTypes.includes(a.type));
   const accRUB=accs.reduce((s,a)=>s+toRUB(calcBalance(a.id),a.currency||'RUB'),0);
-  const savs=(S.assets||[]).filter(a=>a.assetType==='savings'||a.assetType==='deposit');
+  const savs=(S.assets||[]).filter(a=>a.assetType==='savings');
   const savRUB=savs.reduce((s,a)=>s+toRUB(calcBalance('asset:'+a.id),a.currency||'RUB'),0);
   const total=accRUB+savRUB;
   el.textContent=_hFmt(total);
@@ -2440,8 +2440,9 @@ function renderHome(){
   const br=document.getElementById('h-break');
   if(_homeBreak){
     const brokerRUB=(S.assets||[]).filter(a=>a.assetType==='broker').reduce((s,a)=>s+toRUB(calcBalance('asset:'+a.id),a.currency||'RUB'),0);
+    const depRUB=(S.assets||[]).filter(a=>a.assetType==='deposit').reduce((s,a)=>s+toRUB(calcBalance('asset:'+a.id),a.currency||'RUB'),0);
     br.style.display='';
-    br.innerHTML=`<div><span>Карты, наличные и накопительные счета</span><b>${_hFmt(accRUB)}</b></div><div><span>Вклады и накопления</span><b>${_hFmt(savRUB)}</b></div><small>Брокерский счёт (${_hFmt(brokerRUB)}) не входит: вывод занимает время. Он учитывается только при расчёте покупок на рынке.</small>`;
+    br.innerHTML=`<div><span>Карты, наличные и накопительные счета</span><b>${_hFmt(accRUB)}</b></div><div><span>Накопительный счёт</span><b>${_hFmt(savRUB)}</b></div><small>Не входят: срочные вклады (${_hFmt(depRUB)}) и брокерский счёт (${_hFmt(brokerRUB)}) — вывод занимает время.</small>`;
   }else br.style.display='none';
   const un=(window._homeCalc&&window._homeCalc.unpaid)||0;
   const endEl=document.getElementById('h-end');
