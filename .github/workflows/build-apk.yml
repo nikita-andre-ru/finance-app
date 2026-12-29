@@ -36,6 +36,9 @@ jobs:
       - name: Add Android platform
         run: npx cap add android
 
+      - name: Apply app icons
+        run: cp -r android-res/* android/app/src/main/res/
+
       - name: Sync Capacitor
         run: npx cap sync android
 

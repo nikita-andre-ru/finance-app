@@ -4,7 +4,7 @@
   "description": "Персональный финансовый менеджер",
   "start_url": "./index.html",
   "display": "standalone",
-  "background_color": "#08080f",
+  "background_color": "#7C3AED",
   "theme_color": "#08080f",
   "orientation": "portrait",
   "lang": "ru",
